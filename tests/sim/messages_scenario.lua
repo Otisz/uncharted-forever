@@ -49,7 +49,7 @@ scenario("without Shortest Path the player is told what to install", function(si
 	expectRefusal(sim, "Install Shortest Path Forever")
 end)
 
-for _, name in ipairs({ "API", "NavigateRoute", "Cancel", "Ended", "Guidance" }) do
+for _, name in ipairs({ "API", "NavigateRoute", "Cancel", "Ended", "Guidance", "EstimateWalks", "Journey" }) do
 	scenario("a Shortest Path without " .. name .. " is called outdated", WITH_SHORTEST_PATH, function(sim)
 		Client.setUp(sim)
 		sim.G.ShortestPathStandIn = { without = name }
@@ -66,14 +66,14 @@ scenario("with Journeys off the player is told to turn them on", WITH_SHORTEST_P
 	assert(#sim.chat == 0, "nothing is said before the player asks")
 	expectRefusal(sim, "Enable journeys")
 	sim.G.ShortestPathStandIn.journeysOff = false
-	sim:slash("/uncharted")
+	Client.start(sim)
 	assert(#Client.titles(sim) == 7, "it starts once they are on")
 end)
 
 scenario("turning Journeys off during an expedition is explained too", WITH_SHORTEST_PATH, function(sim)
 	Client.setUp(sim)
 	sim:login()
-	sim:slash("/uncharted")
+	Client.start(sim)
 	sim.G.ShortestPathStandIn.TurnJourneysOff()
 	expectRefusal(sim, "Enable journeys")
 end)
@@ -84,6 +84,6 @@ scenario("in combat the player is told to try again", WITH_SHORTEST_PATH, functi
 	sim:enterCombat()
 	expectRefusal(sim, "Try again")
 	sim:leaveCombat()
-	sim:slash("/uncharted")
+	Client.start(sim)
 	assert(#Client.titles(sim) == 7, "it starts after combat")
 end)

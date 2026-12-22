@@ -23,6 +23,7 @@ SHORTEST_PATH = Path(os.environ.get("SHORTEST_PATH", ROOT.parent / "shortest-pat
 PRODUCT = "wowf"
 USER_AGENT = "terrain-tool/1.0"
 ATTEMPTS = 8
+SEARCHES = 6  # at once; each holds a continent's walking map in memory
 DOWNLOADS = 4  # at once; the mirror answers 429 to many more
 
 TILE = 1600 / 3  # yards; a map is 64 x 64 terrain tiles of 16 x 16 chunks, and a chunk names its area
@@ -167,6 +168,18 @@ def reachable(points_by_map):
 
     with ThreadPoolExecutor() as pool:
         return dict(zip(points_by_map, pool.map(ask, points_by_map), strict=True))
+
+
+def walks(points_by_zone):
+    """For each zone's (map ID, world points), a row a point: the yards to walk from it to every point, or None."""
+
+    def ask(zone_id):
+        map_id, points = points_by_zone[zone_id]
+        lines = lua("walks.lua", map_id, asked="".join(f"{x} {y}\n" for x, y in points))
+        return [[None if yards == "-" else int(yards) for yards in line.split()] for line in lines]
+
+    with ThreadPoolExecutor(SEARCHES) as pool:
+        return dict(zip(points_by_zone, pool.map(ask, points_by_zone), strict=True))
 
 
 def walking_build():

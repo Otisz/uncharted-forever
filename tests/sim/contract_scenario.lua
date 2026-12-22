@@ -45,7 +45,7 @@ scenario("a route is accepted and held, and a discovery moves it on", WITH_THE_R
 	end
 
 	sim:slash("/uncharted")
-	sim:advance(2)
+	sim:advance(5)
 	expectGoal("Gebiet 1442", "started")
 	standAt(sim, 0.2495, 0.3595)
 	sim:advance(5)
@@ -55,7 +55,7 @@ scenario("a route is accepted and held, and a discovery moves it on", WITH_THE_R
 	expectGoal("Gebiet 246", "discovered")
 	Client.discover(sim, explored, { 250, 170, 512, 384 })
 	sim:advance(2)
-	expectGoal("Gebiet 1444", "discovered again, after a route of our own replaced the first")
+	expectGoal("Gebiet 1957", "discovered again, after a route of our own replaced the first")
 	sim:slash("/uncharted")
 	sim:advance(1)
 	assert(not API.Active(), "stopping cancels the journey")

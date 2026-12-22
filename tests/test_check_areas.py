@@ -31,12 +31,12 @@ ON_HILL, IN_LAKE = (0.75, 0.5), (0.25, 0.5)
 
 def shipped(areas=None, corrections=()):
     usual = {HILL: {"stops": [ON_HILL]}, LAKE: {"stops": [], "unusable": "only water"}}
-    return {"zones": {1: usual | (areas or {})}, "corrections": corrections}
+    return {"zones": {1: usual | (areas or {})}, "walks": {}, "corrections": corrections}
 
 
 class CheckAreas(unittest.TestCase):
-    def check(self, data, unreached=()):
-        return problems({1: client_zone()}, data, set(unreached))
+    def check(self, data, unreached=(), measured=None):
+        return problems({1: client_zone()}, data, set(unreached), measured or {})
 
     def test_accepts_a_stop_per_area_and_a_listed_exception(self):
         self.assertEqual(self.check(shipped()), [])
@@ -66,6 +66,16 @@ class CheckAreas(unittest.TestCase):
         del data["zones"][1][HILL]
         (problem,) = self.check(data)
         self.assertIn("Testshire: The Hill", problem)
+
+    def test_accepts_walks_as_measured(self):
+        walks = {1: {(HILL, LAKE): 120, (LAKE, HILL): None}}
+        self.assertEqual(self.check(shipped() | {"walks": walks}, measured=walks), [])
+
+    def test_names_a_walk_that_is_missing_or_was_measured_from_another_stop(self):
+        measured = {1: {(HILL, LAKE): 120, (LAKE, HILL): 130}}
+        (problem,) = self.check(shipped() | {"walks": {1: {(HILL, LAKE): 95}}}, measured=measured)
+        self.assertIn("Testshire", problem)
+        self.assertIn("2 walking distances", problem)
 
     def test_reports_areas_and_corrections_the_client_no_longer_has(self):
         gone = "7:7:7:7"

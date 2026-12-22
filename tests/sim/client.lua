@@ -1,6 +1,8 @@
 -- The client a scenario starts from: a character in Searing Gorge with nothing discovered.
 local Client = { SEARING_GORGE = 1427 }
 
+local group, scripted = nil, 0 -- name the folders Client.scripted writes, apart for files run at the same time
+
 Client.addons = { { "tests/sim/stubs/ShortestPathForever", "ShortestPathForever" } }
 
 -- `explored` is a live list of the zone's explored overlays, for scenarios to add to.
@@ -17,6 +19,64 @@ function Client.setUp(sim)
 		return "Gebiet " .. id
 	end
 	return explored
+end
+
+function Client.start(sim)
+	sim:slash("/uncharted")
+	for _ = 1, 100 do
+		if sim.G.ShortestPathStandIn.route then
+			return
+		end
+		sim:advance(0.1)
+	end
+	error("no route was sent")
+end
+
+-- Options for a scenario whose addon has one zone in place of the generated data, Searing Gorge's map made 1000 yards
+-- wide and high. stops: { x, y } each, whose areas are named "Gebiet 1" and on. walks[n][m]: yards from stop n to m,
+-- false for no way on foot; without it no distances are known.
+function Client.scripted(stops, walks)
+	local areas, keys = {}, {}
+	for i, stop in ipairs(stops) do
+		local key = ("%d:0:9:9"):format(i * 10)
+		keys[i] = ("%q"):format(key)
+		areas[i] = ("[%q] = { ids = { %d }, stops = { { %g, %g } } }"):format(key, i, stop[1], stop[2])
+	end
+	local rows = {}
+	for i, row in ipairs(walks or {}) do
+		local yards = {}
+		for j, walk in ipairs(row) do
+			yards[j] = tostring(walk)
+		end
+		rows[i] = "{ " .. table.concat(yards, ", ") .. " }"
+	end
+	scripted = scripted + 1
+	local folder = ("tools/.cache/scripted/%s%d"):format(group, scripted)
+	assert(os.execute(("mkdir -p %s/Data && cp *.toc *.lua %s"):format(folder, folder)) == 0)
+	local function write(name, text)
+		local file = assert(io.open(folder .. "/Data/" .. name, "w"))
+		file:write("local _, ns = ...\n" .. text)
+		file:close()
+	end
+	write(
+		"Areas.lua",
+		("ns.Zones = { [%d] = { size = { 1000, 1000 }, areas = { %s } } }"):format(
+			Client.SEARING_GORGE,
+			table.concat(areas, ", ")
+		)
+	)
+	write(
+		"Walks.lua",
+		walks
+				and ("ns.Walks = { [%d] = { areas = { %s }, %s } }"):format(
+					Client.SEARING_GORGE,
+					table.concat(keys, ", "),
+					table.concat(rows, ", ")
+				)
+			or "ns.Walks = {}"
+	)
+	write("Corrections.lua", "")
+	return { addon = false, addons = { { folder, "UnchartedForever" }, unpack(Client.addons) } }
 end
 
 function Client.overlay(offsetX, offsetY, textureWidth, textureHeight)
@@ -54,6 +114,7 @@ end
 
 -- Names a file's scenarios after it, so that tools/gate can run each file without the runner's own exercise.
 function Client.group(name, scenario)
+	group = name
 	return function(title, ...)
 		scenario(name .. ": " .. title, ...)
 	end

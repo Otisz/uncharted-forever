@@ -1,6 +1,9 @@
 -- A stand-in for Shortest Path Forever's public API, written from its docs/api.md. ShortestPathStandIn is the
 -- scenario's side of it, set before login or changed after: `route` is the journey under way as { owner, stops },
 -- `journeysOff` the player's own switch, `without` a function an older version lacks, or "API" for all of them.
+-- `walk(target)` answers a walking search from the player in yards; without it, or with false, there is no way on foot.
+-- `measured` lists the searches started as { from, target }, `searching` is the one under way, and `refuseWalk(from)`
+-- may give a reason to refuse one.
 ShortestPathStandIn = ShortestPathStandIn or {}
 local state = ShortestPathStandIn
 
@@ -8,6 +11,7 @@ local API = { version = 2, minor = 18 }
 ShortestPathForever = { API = API }
 
 local ended = {}
+state.measured = {}
 
 local function finish(reason)
 	if state.route then
@@ -41,6 +45,33 @@ function API.NavigateRoute(owner, stops)
 	return true
 end
 
+-- Searches pause in combat, and never answer inside the call.
+function API.EstimateWalks(owner, from, targets, callback)
+	assert(type(owner) == "string" and #targets == 1, "one target from one owner is all the stand-in takes")
+	local refusal = InCombatLockdown() and "combat" or state.refuseWalk and state.refuseWalk(from)
+	if refusal then
+		return nil, refusal
+	end
+	local search = { from = from, target = targets[1] }
+	state.measured[#state.measured + 1], state.searching = search, search
+	local function answer()
+		if state.searching ~= search then
+			return
+		elseif InCombatLockdown() then
+			C_Timer.After(0.05, answer)
+			return
+		end
+		state.searching = nil
+		callback({ state.walk and state.walk(search.target) or false })
+	end
+	C_Timer.After(0.05, answer)
+	return function()
+		if state.searching == search then
+			state.searching = nil
+		end
+	end
+end
+
 function API.CurrentStop(owner)
 	if state.route and state.route.owner == owner then
 		return 1
@@ -58,6 +89,14 @@ end
 
 function API.Ended(owner)
 	return ended[owner], not ended[owner] and "none" or nil
+end
+
+function API.Journey()
+	if not state.route then
+		return nil, "none"
+	end
+	local goal = state.route.stops[1]
+	return { owner = state.route.owner, goal = { map = goal.map, x = goal.x, y = goal.y, title = goal.title } }
 end
 
 function API.Guidance()

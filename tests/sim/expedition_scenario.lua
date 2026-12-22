@@ -4,11 +4,11 @@ local Client = dofile("tests/sim/client.lua")
 scenario = Client.group("expedition", scenario)
 local WITH_SHORTEST_PATH = { addons = Client.addons }
 
-scenario("starting sends one held stop per undiscovered area, nearest next", WITH_SHORTEST_PATH, function(sim)
+scenario("starting sends one held stop per undiscovered area", WITH_SHORTEST_PATH, function(sim)
 	Client.setUp(sim)
 	sim:login()
-	sim:slash("/uncharted")
-	Client.expectTitles(sim, "Gebiet 1442, Gebiet 246, Gebiet 1444, Gebiet 1958, Gebiet 247, Gebiet 1959, Gebiet 1957")
+	Client.start(sim)
+	Client.expectTitles(sim, "Gebiet 1442, Gebiet 246, Gebiet 1957, Gebiet 1444, Gebiet 1958, Gebiet 247, Gebiet 1959")
 	local route = sim.G.ShortestPathStandIn.route
 	assert(route.owner == "UnchartedForever", route.owner)
 	for _, stop in ipairs(route.stops) do
@@ -22,17 +22,17 @@ scenario("areas this character discovered are left out, even a pixel or two off"
 	explored[2] = Client.overlay(86, 28, 512, 512) -- Firewatch Ridge, off by 1 and 2
 	explored[3] = Client.overlay(548, 407, 320, 256) -- Tanner Camp, off by 3, so another overlay
 	sim:login()
-	sim:slash("/uncharted")
-	Client.expectTitles(sim, "Gebiet 1444, Gebiet 1958, Gebiet 247, Gebiet 1959, Gebiet 1957")
+	Client.start(sim)
+	Client.expectTitles(sim, "Gebiet 1957, Gebiet 1444, Gebiet 1958, Gebiet 247, Gebiet 1959")
 end)
 
 scenario("the same command stops the expedition", WITH_SHORTEST_PATH, function(sim)
 	Client.setUp(sim)
 	sim:login()
-	sim:slash("/uncharted")
+	Client.start(sim)
 	sim:slash("/uncharted")
 	assert(sim.G.ShortestPathStandIn.route == nil, "the journey is cancelled")
-	sim:slash("/uncharted")
+	Client.start(sim)
 	assert(#Client.titles(sim) == 7, "it starts again")
 end)
 
@@ -40,6 +40,7 @@ scenario("the addon menu starts and stops too", WITH_SHORTEST_PATH, function(sim
 	Client.setUp(sim)
 	sim:login()
 	sim:input(sim.G.UnchartedForever_OnAddonCompartmentClick)
+	sim:advance(2)
 	assert(#Client.titles(sim) == 7, "the menu starts it")
 	sim:input(sim.G.UnchartedForever_OnAddonCompartmentClick)
 	assert(sim.G.ShortestPathStandIn.route == nil, "the menu stops it")
@@ -48,7 +49,7 @@ end)
 scenario("stopping leaves another addon's journey alone", WITH_SHORTEST_PATH, function(sim)
 	Client.setUp(sim)
 	sim:login()
-	sim:slash("/uncharted")
+	Client.start(sim)
 	Client.takeOver(sim)
 	sim:slash("/uncharted")
 	Client.expectTitles(sim, "Theirs")
@@ -71,6 +72,6 @@ scenario("starting in a cave with its own map tours the zone around it", WITH_SH
 		return map == Client.SEARING_GORGE and sim.G.CreateVector2D(0.38, 0.30) or nil
 	end
 	sim:login()
-	sim:slash("/uncharted")
+	Client.start(sim)
 	assert(#Client.titles(sim) == 7, "the zone's areas are toured")
 end)

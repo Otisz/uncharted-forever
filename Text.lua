@@ -8,5 +8,6 @@ ns.Text = {
 	nothing = "There are no undiscovered areas to guide you to in %s.",
 	charted = "%s is charted.",
 	noPlace = "You can't start an expedition here.",
+	overtaken = "Another journey started while your tour was being planned, so it goes on. Start again to chart %s.",
 	refused = "Shortest Path Forever can't start a journey right now. Try again in a moment.",
 }

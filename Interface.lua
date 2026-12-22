@@ -7,13 +7,12 @@ end
 local function toggle()
 	if ns.Expedition.IsRunning() then
 		ns.Expedition.Stop()
-		return
-	end
-	local problem, zone = ns.Expedition.Start()
-	if problem then
-		say(problem, zone)
+	else
+		ns.Expedition.Start()
 	end
 end
+
+ns.Expedition.OnNews(say)
 
 SLASH_UNCHARTEDFOREVER1 = "/uncharted"
 SlashCmdList.UNCHARTEDFOREVER = toggle
@@ -28,9 +27,4 @@ login:SetScript("OnEvent", function()
 	end
 end)
 
-ns.Discovery.OnExploration(function()
-	local news, zone = ns.Expedition.DropDiscovered()
-	if news then
-		say(news, zone)
-	end
-end)
+ns.Discovery.OnExploration(ns.Expedition.DropDiscovered)
