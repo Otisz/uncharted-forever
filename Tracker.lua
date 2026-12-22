@@ -66,6 +66,7 @@ local function fillMenu(_, menu)
 		if #areas > 0 then
 			listSetAside(menu:Submenu(ns.Text.bringBack), areas)
 		end
+		menu:Open(ns.Text.settings, ns.SettingsPage.Open)
 		menu:End(ns.Text.stop, ns.Expedition.Stop)
 	end
 end
@@ -80,6 +81,7 @@ function Tracker.IsSupported()
 		and type(shared.UpdateText) == "function"
 		and type(host.HandleBlockHeaderClick) == "function"
 		and type(core.ContextMenu) == "function"
+		and type(core.OpenSettingsPanel) == "function"
 end
 
 -- Needs a supported ForeverCore.

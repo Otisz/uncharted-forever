@@ -1,7 +1,7 @@
 local _, ns = ...
 
 local function say(key, ...)
-	print("|cffffd100Uncharted Forever:|r " .. ns.Text[key]:format(...))
+	print("|cffffd100" .. ns.Text.addon .. ":|r " .. ns.Text[key]:format(...))
 end
 
 -- left: how many areas remain for each reason, by key of ns.Text.
@@ -48,6 +48,7 @@ end
 local login = CreateFrame("Frame")
 login:RegisterEvent("PLAYER_LOGIN")
 login:SetScript("OnEvent", function()
+	ns.SettingsPage.Create()
 	local problem = ns.Expedition.Problem()
 	if problem then
 		say(problem)

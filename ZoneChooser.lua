@@ -7,10 +7,10 @@ ns.ZoneChooser = ZoneChooser
 local NEAREST = 3 -- stops of a zone to ask the travel time to; each takes a frame
 
 -- Why the player isn't sent to a zone, as a key of what Choose counts, or nil.
-local function barrier(zone)
-	if not zone.level or zone.level > UnitLevel("player") then
+local function barrier(zone, allowAboveLevel, allowEnemyTerritory)
+	if not allowAboveLevel and (not zone.level or zone.level > UnitLevel("player")) then
 		return "aboveLevel"
-	elseif zone.faction and zone.faction ~= UnitFactionGroup("player") then
+	elseif not allowEnemyTerritory and zone.faction and zone.faction ~= UnitFactionGroup("player") then
 		return "enemyTerritory"
 	end
 end
@@ -34,12 +34,15 @@ end
 -- the work over frames.
 function ZoneChooser.Choose(passed, placeIn, travelTime, pause)
 	local left = { aboveLevel = 0, enemyTerritory = 0, setAside = 0, noRoute = 0 }
+	local saved = ns.Saved()
+	-- Read once, so that a change while choosing doesn't hold for only some of the zones.
+	local allowAboveLevel, allowEnemyTerritory = saved.allowAboveLevel, saved.allowEnemyTerritory
 	local bestZone, bestArea, bestTime
 	for zoneID, zone in pairs(ns.Zones) do
 		pause()
 		local areas, setAside = ns.SetAside.Tourable(zoneID)
 		left.setAside = left.setAside + setAside
-		local reason, count = barrier(zone), #areas
+		local reason, count = barrier(zone, allowAboveLevel, allowEnemyTerritory), #areas
 		if not reason and count > 0 then
 			reason = "noRoute"
 			for _, area in ipairs(passed[zoneID] and {} or nearest(areas, placeIn(zoneID), zone.size)) do

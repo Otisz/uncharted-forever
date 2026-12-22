@@ -2,6 +2,7 @@ local _, ns = ...
 
 -- Every line the player reads, in one place for translators. Area and zone names come from the client.
 ns.Text = {
+	addon = "Uncharted Forever",
 	missing = "Install Shortest Path Forever and turn it on: Uncharted Forever needs it to guide you.",
 	outdated = "Update Shortest Path Forever: this version is too old to guide an expedition.",
 	journeysOff = 'Journeys are off. Turn on "Enable journeys" in Shortest Path Forever\'s settings, then try again.',
@@ -37,6 +38,11 @@ ns.Text = {
 	unreachable = "no way there",
 	noDiscovery = "no discovery there",
 	enemyCapital = "enemy capital",
+	settings = "Settings",
 	stop = "Stop",
+	allowAboveLevel = "Allow zones above my level",
+	allowAboveLevelTooltip = "Your expedition may also go to zones above your level or with no known level.",
+	allowEnemyTerritory = "Allow enemy territory",
+	allowEnemyTerritoryTooltip = "Your expedition may also go to the enemy faction's zones. Its capitals stay set aside.",
 	refused = "Shortest Path Forever can't start a journey right now. Try again in a moment.",
 }

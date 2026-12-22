@@ -20,5 +20,6 @@ SetAside.lua
 Planner.lua
 ZoneChooser.lua
 Expedition.lua
+SettingsPage.lua
 Tracker.lua
 Interface.lua
