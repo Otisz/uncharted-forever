@@ -1,0 +1,4 @@
+## Interface: 16001
+## Title: Shortest Path Forever (Uncharted Forever's stand-in)
+## Notes: The public API as docs/api.md in Shortest Path Forever describes it, written for scenarios. No Shortest Path code.
+ShortestPathForever.lua

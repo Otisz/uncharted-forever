@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: Uncharted Forever
+## Notes: Guides you through every part of the world map you have not discovered yet.
+## Author: Levente Otta
+## Version: 0.1.0
+## Category: Map
+## OptionalDeps: ShortestPathForever, ForeverCore
+## X-License: GPL-3.0-or-later
+## AddonCompartmentFunc: UnchartedForever_OnAddonCompartmentClick
+## IconTexture: Interface\Icons\INV_Misc_Map_01
+
+Data\Areas.lua
+Data\Corrections.lua
+Text.lua
+Discovery.lua
+Planner.lua
+Expedition.lua
+Interface.lua

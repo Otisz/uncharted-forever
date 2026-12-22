@@ -1,5 +1,6 @@
 -- Read "x y" world points on stdin and print 1 for each that Shortest Path Forever can walk or swim to from any
--- place its transport leads to on the map (flight master, dock, portal, teleport), else 0. Run from its checkout: luajit reach.lua MAP < points
+-- place its transport leads to on the map (flight master, dock, portal, teleport), else 0.
+-- Run from its checkout: luajit reach.lua MAP < points
 local map = tonumber(arg[1])
 local ns = {}
 for _, file in ipairs({
