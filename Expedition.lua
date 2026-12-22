@@ -471,13 +471,29 @@ function leaveSpot()
 	end
 end
 
--- Calls back whenever Status may answer something else. Needs a Shortest Path without a Problem.
+-- Kept up to date for the next Restore. The tour is left out, as it is planned again.
+local function save()
+	local saved = {}
+	if expedition then
+		saved.state = expedition.paused and "paused" or "active"
+		saved.zone = expedition.zone
+		saved.entry = expedition.entry and expedition.entry.key
+		saved.moved = expedition.moved
+	end
+	ns.Saved().expedition = saved
+end
+
+-- Calls back whenever Status may answer something else, and from then on saves the expedition as well. Needs a Shortest
+-- Path without a Problem.
 function Expedition.OnChange(callback)
-	changed = callback
+	changed = function()
+		save()
+		callback()
+	end
 	api().Subscribe(function(changes)
 		if changes.stop then
 			noticeLoss()
-			callback()
+			changed()
 		end
 	end)
 end
@@ -624,6 +640,27 @@ function Expedition.Start()
 	-- The tracker column lays nothing out in combat, so the section can't say this.
 	if InCombatLockdown() then
 		tell(IsInInstance() and "startsAfterInstance" or "startsAfterCombat")
+	end
+end
+
+-- Takes up the expedition from before a reload or relog, if there was one. Needs OnChange.
+function Expedition.Restore()
+	local saved = ns.Saved().expedition
+	local known = saved.zone == nil or ns.Zones[saved.zone] ~= nil
+	if not known or saved.state ~= "active" and saved.state ~= "paused" then
+		return
+	end
+	expedition = { zone = saved.zone, tried = {}, paused = saved.state == "paused" or nil, moved = saved.moved == true }
+	for _, area in ipairs(saved.zone and ns.SetAside.Tourable(saved.zone) or {}) do
+		if area.key == saved.entry then
+			expedition.entry = area
+		end
+	end
+	if expedition.paused then
+		changed()
+	else
+		startPlanning()
+		expedition.plan.journey = {} -- the player asked for nothing yet, so even a journey already under way is another
 	end
 end
 

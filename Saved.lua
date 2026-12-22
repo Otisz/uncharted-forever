@@ -2,7 +2,9 @@ local _, ns = ...
 
 -- What is saved for this character. setAside[zoneID][areaKey] is the reason, a key of ns.SetAside.REASONS, or false
 -- once the player brought the area back. The allow keys are the settings that widen the choice of the next zone.
-ns.SAVED_DEFAULTS = { setAside = {}, allowAboveLevel = false, allowEnemyTerritory = false }
+-- expedition is { state, zone, entry, moved }, empty without one: state is "active" or "paused", entry the key of the
+-- area the zone is to be entered at, and moved true until the player is told of a zone they didn't start in.
+ns.SAVED_DEFAULTS = { setAside = {}, expedition = {}, allowAboveLevel = false, allowEnemyTerritory = false }
 
 -- Whatever is missing or damaged reads as its default.
 function ns.Saved()

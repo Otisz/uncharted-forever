@@ -62,6 +62,19 @@ function Client.start(sim)
 	Client.awaitRoute(sim)
 end
 
+-- As the player types /reload. prepare(sim) sets up the new client before it logs in, as an expedition resumes then;
+-- the simulator logs it in by itself, so its login is wrapped.
+function Client.reload(sim, prepare)
+	local Sim = getmetatable(sim).__index
+	local login = Sim.login
+	function Sim.login(reloaded, options)
+		Sim.login = login
+		prepare(reloaded)
+		return login(reloaded, options)
+	end
+	return sim:reload()
+end
+
 -- Types /uncharted and stops the clock while the first walk is being searched.
 function Client.startSearching(sim)
 	sim.G.SlashCmdList.UNCHARTEDFOREVER()

@@ -56,6 +56,7 @@ login:SetScript("OnEvent", function()
 	end
 	ns.Tracker.Create()
 	ns.Expedition.OnChange(ns.Tracker.Refresh)
+	ns.Expedition.Restore()
 end)
 
 ns.Discovery.OnExploration(ns.Expedition.UpdateTour)
