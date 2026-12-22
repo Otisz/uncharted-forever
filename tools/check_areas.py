@@ -5,18 +5,14 @@ Every area of every zone needs at least one stop, or an `unusable` reason in Dat
 to be ground inside its own area's terrain that a character can walk to.
 """
 
-import subprocess
 import sys
 
-from client import BLOCKED, ROOT, WATER, reachable, zones
+from client import BLOCKED, ROOT, WATER, lua, reachable, zones
 
 
 def shipped():
-    result = subprocess.run(
-        ["luajit", "tools/read_areas.lua"], cwd=ROOT, capture_output=True, text=True, check=True
-    )
     data = {"zones": {}, "corrections": []}
-    for line in result.stdout.splitlines():
+    for line in lua("read_areas.lua", cwd=ROOT):
         kind, *fields = line.split("\t")
         if kind == "build":
             data["build"] = fields[0]
@@ -75,15 +71,18 @@ def problems(client_zones, data, unreached):
     return found
 
 
+def verify(client_zones, data):
+    """Exit with every problem in the shipped data, or say what was checked."""
+    found = problems(client_zones, data, unreached_stops(client_zones, data))
+    if found:
+        sys.exit("\n".join(found))
+    areas = sum(len(zone.areas) for zone in client_zones.values())
+    print(f"{areas} areas in {len(client_zones)} zones checked against {data['build']}")
+
+
 def main():
     data = shipped()
-    client_zones = zones(data["build"])
-    found = problems(client_zones, data, unreached_stops(client_zones, data))
-    for problem in found:
-        print(problem, file=sys.stderr)
-    if found:
-        sys.exit(1)
-    print(f"{sum(len(zone.areas) for zone in client_zones.values())} areas checked against {data['build']}")
+    verify(zones(data["build"]), data)
 
 
 if __name__ == "__main__":

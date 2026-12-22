@@ -4,7 +4,18 @@
 --   unusable = "why" an exception: the area has no usable stop
 local _, ns = ...
 
-ns.Corrections = {}
+ns.Corrections = {
+	[1447] = { -- Azshara
+		["250:106:256:288"] = {
+			unusable = "The client ties it to Timbermaw Hold in Felwood, which is not on Azshara's map",
+		},
+	},
+	[2521] = { -- Zephras Isle
+		["652:222:227:239"] = {
+			unusable = "Its only surfaces are raised ones that no walk leads to",
+		},
+	},
+}
 
 for id, areas in pairs(ns.Corrections) do
 	for key, fields in pairs(areas) do

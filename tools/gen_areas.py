@@ -11,27 +11,24 @@ tools/check_areas.py's check. Fix a bad stop in Data/Corrections.lua, never in t
 import argparse
 import math
 import os
-import subprocess
-import sys
 from collections import deque
 
-from check_areas import problems, shipped, unreached_stops
-from client import CHUNK, GROUND, LAYERED, ROOT, SHORTEST_PATH, installed_build, reachable, walking_build, zones
+from check_areas import shipped, verify
+from client import CHUNK, GROUND, LAYERED, ROOT, installed_build, lua, reachable, walking_build, zones
 
 OUTPUT = ROOT / "Data" / "Areas.lua"
 STOPS = 4  # the main stop and its backups
-SPARE = 4  # more spots than that to try, for those no walk reaches
+SPARE = 4  # more spots to try at first, for those no walk reaches
 APART = 60  # yards between an area's stops
 CLEARANCE = 2  # cells of the area's own walkable ground wanted on every side of a stop
+DETOUR = 20  # yards farther from the middle a stop may be for each of those cells
 
 
 def levels():
-    command = ["luajit", str(ROOT / "tools" / "levels.lua")]
-    result = subprocess.run(command, cwd=SHORTEST_PATH, capture_output=True, text=True, check=True)
-    return {int(zone): int(level) for zone, level in (line.split() for line in result.stdout.splitlines())}
+    return {int(zone_id): int(level) for zone_id, level in map(str.split, lua("levels.lua"))}
 
 
-def middle(zone, chunks):
+def middle(chunks):
     """The centre of the largest connected piece of an area's terrain."""
     left, largest = set(chunks), []
     while left:
@@ -49,12 +46,13 @@ def middle(zone, chunks):
     return tuple((sum(axis) / len(largest) + 0.5) * CHUNK for axis in zip(*largest, strict=True))
 
 
-def candidates(zone, chunks):
-    """An area's possible stops: walkable ground on its own terrain, the nearest to its middle first.
+def candidates(zone, chunks, limit):
+    """An area's possible stops on its zone's map: walkable ground on its own terrain, the nearest to its middle first.
 
-    Spots with clear ground around them come first, so that a stop is not on a ledge or the area's edge. A spot with
+    Clear ground around a spot is worth a short detour, so that a stop is not on a ledge or the area's edge. A spot with
     another surface above or below it is never used: the client may name the building or cave there instead.
     """
+    chunks = [chunk for chunk in chunks if zone.shows((chunk[0] + 0.5) * CHUNK, (chunk[1] + 0.5) * CHUNK)]
     if not chunks:
         return []
     ground = zone.ground
@@ -65,7 +63,6 @@ def candidates(zone, chunks):
             x, y = ground.centre(*cell)
             if ground.at(*cell) in (GROUND, LAYERED) and (x // CHUNK, y // CHUNK) == (i, j):
                 own[cell] = ground.at(*cell)
-    x, y = middle(zone, chunks)
 
     def clearance(cell):
         for ring in range(1, CLEARANCE + 1):
@@ -74,35 +71,44 @@ def candidates(zone, chunks):
                 return ring - 1
         return CLEARANCE
 
+    centre, areas = middle(chunks), {zone.area_id((i + 0.5) * CHUNK, (j + 0.5) * CHUNK) for i, j in chunks}
     spots = []
     for cell, value in own.items():
-        spot = ground.centre(*cell)
-        u, v = zone.on_map(*spot)
-        if value == GROUND and 0 < u < 1 and 0 < v < 1:
-            spots.append((-clearance(cell), math.dist(spot, (x, y)), cell, spot))
-    stops = []
-    for *_, spot in sorted(spots):
-        if len(stops) < STOPS + SPARE and all(math.dist(spot, stop) >= APART for stop in stops):
-            stops.append(spot)
-    return stops
+        # Judge the spot the data file will hold: rounding can carry one across the area's border.
+        stop = tuple(round(share, 4) for share in zone.on_map(*ground.centre(*cell)))
+        spot = zone.in_world(*stop)
+        if value == GROUND and zone.shows(*spot) and ground.cell(*spot) == cell and zone.area_id(*spot) in areas:
+            spots.append((math.dist(spot, centre) - DETOUR * clearance(cell), cell, spot, stop))
+    chosen = []
+    for *_, spot, stop in sorted(spots):
+        if len(chosen) == limit:
+            break
+        if all(math.dist(spot, other) >= APART for other, _ in chosen):
+            chosen.append((spot, stop))
+    return [stop for _, stop in chosen]
 
 
 def place(client_zones):
     """{(uiMapID, overlay): the area's stops}, main stop first, all of them within reach on foot."""
-    spots, points = {}, {}
+    chunks = {}
     for zone_id, zone in client_zones.items():
-        chunks = {}
         for chunk, area_id in zone.chunks.items():
-            chunks.setdefault(area_id, []).append(chunk)
-        for key, area in zone.areas.items():
-            spots[zone_id, key] = candidates(zone, [chunk for area_id in area.ids for chunk in chunks.get(area_id, [])])
-            points.setdefault(zone.map, []).extend(spots[zone_id, key])
-    answers = reachable(points)
-    reached = {(map_id, spot) for map_id in points for spot, ok in zip(points[map_id], answers[map_id], strict=True) if ok}
-    return {
-        area: [spot for spot in found if (client_zones[area[0]].map, spot) in reached][:STOPS]
-        for area, found in spots.items()
-    }
+            chunks.setdefault((zone_id, area_id), []).append(chunk)
+    stops = {}
+    # Most areas have enough spots within reach near their middle; only the others get every spot tried.
+    for limit in (STOPS + SPARE, math.inf):
+        spots, points = {}, {}
+        for zone_id, zone in client_zones.items():
+            for key, area in zone.areas.items():
+                if len(stops.get((zone_id, key), ())) < STOPS:
+                    own = [chunk for area_id in area.ids for chunk in chunks.get((zone_id, area_id), [])]
+                    spots[zone_id, key] = candidates(zone, own, limit)
+                    points.setdefault(zone.map, []).extend(zone.in_world(*stop) for stop in spots[zone_id, key])
+        answers = {map_id: iter(found) for map_id, found in reachable(points).items()}
+        for (zone_id, key), found in spots.items():
+            answer = answers[client_zones[zone_id].map]
+            stops[zone_id, key] = [stop for stop, ok in zip(found, answer) if ok][:STOPS]
+    return stops
 
 
 def render(client_zones, build):
@@ -123,13 +129,14 @@ def render(client_zones, build):
     ]
     for zone_id, zone in sorted(client_zones.items()):
         lines.append(f"\t[{zone_id}] = {{ -- {zone.name}")
-        if zone_id in known:
-            lines.append(f"\t\tlevel = {known[zone_id]},")
+        level = known.get(zone_id, zone.level)
+        if level:
+            lines.append(f"\t\tlevel = {level},")
         if zone.faction:
             lines.append(f'\t\tfaction = "{zone.faction}",')
         lines.append("\t\tareas = {")
         for key, area in sorted(zone.areas.items(), key=lambda item: item[1].ids):
-            spots = ", ".join("{{ {:.4f}, {:.4f} }}".format(*zone.on_map(*stop)) for stop in stops[zone_id, key])
+            spots = ", ".join("{{ {:.4f}, {:.4f} }}".format(*stop) for stop in stops[zone_id, key])
             faction = f' faction = "{area.faction}",' if area.faction else ""
             ids = ", ".join(map(str, area.ids))
             stops_text = f"{{ {spots} }}" if spots else "{}"
@@ -147,11 +154,7 @@ def main():
     build = args.build or installed_build(os.environ["WOW"])
     client_zones = zones(build)
     OUTPUT.write_text(render(client_zones, build))
-    data = shipped()
-    found = problems(client_zones, data, unreached_stops(client_zones, data))
-    if found:
-        sys.exit("\n".join(found))
-    print(f"{sum(len(zone.areas) for zone in client_zones.values())} areas in {len(client_zones)} zones of {build}")
+    verify(client_zones, shipped())
 
 
 if __name__ == "__main__":

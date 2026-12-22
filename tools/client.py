@@ -64,7 +64,7 @@ def cached(path, url):
         if len(data) < 8 or data.lstrip().startswith(b"<"):
             raise ValueError(f"Expected data from {url}")
         path.parent.mkdir(parents=True, exist_ok=True)
-        partial = path.with_suffix(path.suffix + ".part")
+        partial = path.with_name(f"{path.name}.{os.getpid()}.part")  # two runs may fetch the same file at once
         partial.write_bytes(data)
         partial.replace(path)
     return path.read_bytes()
@@ -132,33 +132,41 @@ class Ground:
         side = round(TILE / self.size)
         if i0 < 0 or j0 < 0:
             return False
-        return any(GROUND in line[j0 : j0 + side] or LAYERED in line[j0 : j0 + side] for line in self.rows[i0 : i0 + side])
+        lines = (line[j0 : j0 + side] for line in self.rows[i0 : i0 + side])
+        return any(GROUND in line or LAYERED in line for line in lines)
 
     def centre(self, i, j):
         return self.x0 + (i + 0.5) * self.size, self.y0 + (j + 0.5) * self.size
 
 
+def lua(script, *arguments, cwd=SHORTEST_PATH, asked=None):
+    """The lines a script in tools/ prints when run from a checkout."""
+    command = ["luajit", str(ROOT / "tools" / script), *map(str, arguments)]
+    return subprocess.run(command, cwd=cwd, input=asked, capture_output=True, text=True, check=True).stdout.splitlines()
+
+
 def walking_ground(map_id):
-    """The map's walking grid."""
-    command = ["luajit", str(ROOT / "tools" / "ground.lua"), str(map_id)]
-    result = subprocess.run(command, cwd=SHORTEST_PATH, capture_output=True, text=True, check=True)
-    header, *rows = result.stdout.splitlines()
-    x0, y0, size, _ = header.split()
+    header, *rows = lua("ground.lua", map_id)
+    x0, y0, size = header.split()
     return Ground(float(x0), float(y0), float(size), rows)
 
 
-def reachable(points_by_map):
-    """For each map's world points, whether Shortest Path can walk or swim to them from a flight master there."""
+_reached = {}  # {(map ID, point): whether a walk reaches it}, so that a run asks about a point once
 
-    def ask(entry):
-        map_id, points = entry
-        command = ["luajit", str(ROOT / "tools" / "reach.lua"), str(map_id)]
-        asked = "".join(f"{x} {y}\n" for x, y in points)
-        result = subprocess.run(command, cwd=SHORTEST_PATH, input=asked, capture_output=True, text=True, check=True)
-        return [line == "1" for line in result.stdout.splitlines()]
+
+def reachable(points_by_map):
+    """For each map's world points, whether Shortest Path can walk or swim to them from its transport there."""
+
+    def ask(map_id):
+        points = [point for point in dict.fromkeys(points_by_map[map_id]) if (map_id, point) not in _reached]
+        if points:
+            lines = lua("reach.lua", map_id, asked="".join(f"{x} {y}\n" for x, y in points))
+            for point, line in zip(points, lines, strict=True):
+                _reached[map_id, point] = line == "1"
+        return [_reached[map_id, point] for point in points_by_map[map_id]]
 
     with ThreadPoolExecutor() as pool:
-        return dict(zip(points_by_map, pool.map(ask, points_by_map.items()), strict=True))
+        return dict(zip(points_by_map, pool.map(ask, points_by_map), strict=True))
 
 
 def walking_build():
@@ -183,6 +191,7 @@ class Zone:
     map: int
     box: tuple[float, float, float, float]  # min x, min y, max x, max y in yards
     faction: str | None
+    level: int | None  # the lowest the client gives its subareas
     chunks: dict = field(repr=False)
     ground: Ground = field(repr=False)
     areas: dict[str, Area] = field(default_factory=dict)  # by overlay, "offsetX:offsetY:width:height"
@@ -195,6 +204,11 @@ class Zone:
     def in_world(self, u, v):
         min_x, min_y, max_x, max_y = self.box
         return max_x - v * (max_x - min_x), max_y - u * (max_y - min_y)
+
+    def shows(self, x, y):
+        """Whether a world point is on the zone's map."""
+        min_x, min_y, max_x, max_y = self.box
+        return min_x < x < max_x and min_y < y < max_y
 
     def area_id(self, x, y):
         return self.chunks.get((int(x // CHUNK), int(y // CHUNK)))
@@ -221,23 +235,34 @@ def zones(build):
             area_id = int(row["ParentAreaID"])
         return None
 
+    subareas = {}
+    for area_id, row in area_table.items():
+        subareas.setdefault(int(row["ParentAreaID"]), []).append(area_id)
+
+    def lowest_level(area_id):
+        own = int(area_table[area_id]["ExplorationLevel"])
+        known = [own, *(lowest_level(subarea) for subarea in subareas.get(area_id, ()))]
+        return min(filter(None, known), default=None)
+
     overlays = {}
     for row in table("WorldMapOverlay", build):
         # An overlay without a texture hides no piece of the map: it only labels ground under the cursor.
         if row["TextureWidth"] == "0" or row["TextureHeight"] == "0":
             continue
-        for zone in maps_of_art.get(row["UiMapArtID"], []):
-            if zone != ALTERAC_VALLEY:
-                overlays.setdefault(zone, []).append(row)
+        for zone_id in maps_of_art.get(row["UiMapArtID"], []):
+            if zone_id != ALTERAC_VALLEY:
+                overlays.setdefault(zone_id, []).append(row)
 
     found = {}
-    for zone, rows in sorted(overlays.items()):
-        (assignment,) = boxes[zone]
-        found[zone] = Zone(
-            name=names[zone],
+    for zone_id, rows in sorted(overlays.items()):
+        (assignment,) = boxes[zone_id]
+        zone_area = int(assignment["AreaID"])
+        found[zone_id] = Zone(
+            name=names[zone_id],
             map=int(assignment["MapID"]),
             box=tuple(float(assignment[f"Region_{i}"]) for i in (0, 1, 3, 4)),
-            faction=FACTIONS.get(int(area_table[int(assignment["AreaID"])]["FactionGroupMask"])),
+            faction=FACTIONS.get(int(area_table[zone_area]["FactionGroupMask"])),
+            level=lowest_level(zone_area),
             chunks={},
             ground=None,
         )
@@ -246,11 +271,13 @@ def zones(build):
             # The client has no exploration bit for an area whose AreaBit is 0 or -1, so standing there reveals nothing.
             ids = [area for area in ids if area and int(area_table[area]["AreaBit"]) > 0]
             key = ":".join(row[column] for column in ("OffsetX", "OffsetY", "TextureWidth", "TextureHeight"))
-            if not ids or key in found[zone].areas:
-                raise ValueError(f"{names[zone]}: overlay {key} is a duplicate or names no area to discover")
+            if not ids or key in found[zone_id].areas:
+                raise ValueError(f"{names[zone_id]}: overlay {key} is a duplicate or names no area to discover")
             factions = [faction for faction in map(capital_faction, ids) if faction]
-            found[zone].areas[key] = Area(
-                ids, " / ".join(area_table[area]["AreaName_lang"] for area in ids), factions[0] if factions else None
+            found[zone_id].areas[key] = Area(
+                ids,
+                " / ".join(area_table[area]["AreaName_lang"].strip() for area in ids),
+                factions[0] if factions else None,
             )
 
     map_ids = sorted({zone.map for zone in found.values()})

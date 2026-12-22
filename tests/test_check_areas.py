@@ -19,6 +19,7 @@ def client_zone():
         map=0,
         box=(0, 0, CHUNK, 2 * CHUNK),
         faction=None,
+        level=None,
         chunks={(0, 0): 11, (0, 1): 12},
         ground=Ground(0, 0, CHUNK / 4, ["11112222"] * 4),
         areas={HILL: Area([11], "The Hill", None), LAKE: Area([12], "The Lake", None)},
@@ -28,10 +29,9 @@ def client_zone():
 ON_HILL, IN_LAKE = (0.75, 0.5), (0.25, 0.5)
 
 
-def shipped(**changes):
-    areas = {HILL: {"stops": [ON_HILL]}, LAKE: {"stops": [], "unusable": "only water"}}
-    areas.update(changes.get("areas", {}))
-    return {"zones": {1: areas}, "corrections": changes.get("corrections", [])}
+def shipped(areas=None, corrections=()):
+    usual = {HILL: {"stops": [ON_HILL]}, LAKE: {"stops": [], "unusable": "only water"}}
+    return {"zones": {1: usual | (areas or {})}, "corrections": corrections}
 
 
 class CheckAreas(unittest.TestCase):
