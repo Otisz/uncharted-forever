@@ -34,6 +34,19 @@ function Discovery.Undiscovered(zoneID)
 	return found, charted
 end
 
+-- How many of a zone's areas the current character has discovered, and how many there are.
+function Discovery.Progress(zoneID)
+	local explored = C_MapExplorationInfo.GetExploredMapTextures(zoneID) or {}
+	local discovered, total = 0, 0
+	for key in pairs(ns.Zones[zoneID].areas) do
+		total = total + 1
+		if isExplored(key, explored) then
+			discovered = discovered + 1
+		end
+	end
+	return discovered, total
+end
+
 -- Calls back whenever the client says the character's map changed, which may be without a new discovery.
 function Discovery.OnExploration(callback)
 	local frame = CreateFrame("Frame")

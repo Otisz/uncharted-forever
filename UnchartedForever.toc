@@ -16,4 +16,5 @@ Text.lua
 Discovery.lua
 Planner.lua
 Expedition.lua
+Tracker.lua
 Interface.lua

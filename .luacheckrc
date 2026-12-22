@@ -11,6 +11,7 @@ read_globals = {
 	"C_Map",
 	"C_MapExplorationInfo",
 	"CreateFrame",
+	"ForeverCore",
 	"InCombatLockdown",
 	"ShortestPathForever",
 	"debugprofilestop",

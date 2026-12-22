@@ -24,7 +24,10 @@ login:SetScript("OnEvent", function()
 	local problem = ns.Expedition.Problem()
 	if problem then
 		say(problem)
+		return
 	end
+	ns.Tracker.Create()
+	ns.Expedition.OnChange(ns.Tracker.Refresh)
 end)
 
 ns.Discovery.OnExploration(ns.Expedition.DropDiscovered)

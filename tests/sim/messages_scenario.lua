@@ -49,7 +49,8 @@ scenario("without Shortest Path the player is told what to install", function(si
 	expectRefusal(sim, "Install Shortest Path Forever")
 end)
 
-for _, name in ipairs({ "API", "NavigateRoute", "Cancel", "Ended", "Guidance", "EstimateWalks", "Journey" }) do
+local FUNCTIONS = { "NavigateRoute", "Cancel", "Ended", "Guidance", "EstimateWalks", "Journey", "Subscribe" }
+for _, name in ipairs({ "API", unpack(FUNCTIONS) }) do
 	scenario("a Shortest Path without " .. name .. " is called outdated", WITH_SHORTEST_PATH, function(sim)
 		Client.setUp(sim)
 		sim.G.ShortestPathStandIn = { without = name }
@@ -58,6 +59,15 @@ for _, name in ipairs({ "API", "NavigateRoute", "Cancel", "Ended", "Guidance", "
 		expectRefusal(sim, "Update Shortest Path Forever")
 	end)
 end
+
+local WITHOUT_CORE = { addons = { Client.addons[2] } }
+
+scenario("a Shortest Path that brings no ForeverCore is called outdated", WITHOUT_CORE, function(sim)
+	Client.setUp(sim)
+	sim:login()
+	assert(#sim.chat == 1 and sim.chat[1]:find("Update Shortest Path Forever", 1, true), "one line at login")
+	expectRefusal(sim, "Update Shortest Path Forever")
+end)
 
 scenario("with Journeys off the player is told to turn them on", WITH_SHORTEST_PATH, function(sim)
 	Client.setUp(sim)

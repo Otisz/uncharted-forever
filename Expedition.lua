@@ -4,14 +4,14 @@ local addonName, ns = ...
 local Expedition = {}
 ns.Expedition = Expedition
 
-local REQUIRED_FUNCTIONS = { "NavigateRoute", "Cancel", "Ended", "Guidance", "EstimateWalks", "Journey" }
+local REQUIRED_FUNCTIONS = { "NavigateRoute", "Cancel", "Ended", "Guidance", "EstimateWalks", "Journey", "Subscribe" }
 local FRAME_MS = 2 -- of planning in a frame, leaving room under 3 ms for the step that crosses it
 
 local running = false
 -- The tour being planned: { zone, areas, job, cancel, journey }. job is the coroutine, absent until it can begin.
 -- cancel ends its last walking search. journey.key names the journey under way when the player asked.
 local planning
-local tell = function() end
+local tell, changed = function() end, function() end
 local tourZone, tour -- the tour Shortest Path last accepted
 
 local function api()
@@ -29,6 +29,9 @@ function Expedition.Problem()
 			return "outdated"
 		end
 	end
+	if not ns.Tracker.IsSupported() then
+		return "outdated"
+	end
 end
 
 -- Calls back with what to tell the player: a key of ns.Text, and the zone's name where the text takes one.
@@ -40,6 +43,32 @@ end
 -- there would take guidance from that journey when the player meant to stop.
 function Expedition.IsRunning()
 	return planning ~= nil or running and api().Ended(addonName) ~= "cleared"
+end
+
+-- What the player can be shown of the expedition, or nil without one: { zone, discovered, total, planning }.
+function Expedition.Status()
+	if not Expedition.IsRunning() then
+		return nil
+	end
+	local zoneID = planning and planning.zone or tourZone
+	local discovered, total = ns.Discovery.Progress(zoneID)
+	return {
+		zone = C_Map.GetMapInfo(zoneID).name,
+		discovered = discovered,
+		total = total,
+		planning = planning ~= nil,
+	}
+end
+
+-- Calls back whenever Status may answer something else. Needs a Shortest Path without a Problem.
+function Expedition.OnChange(callback)
+	changed = callback
+	-- The player clearing the journey ends the expedition too, and only Shortest Path sees that.
+	api().Subscribe(function(changes)
+		if changes.stop then
+			callback()
+		end
+	end)
 end
 
 local function journeysOff()
@@ -204,6 +233,7 @@ frame:SetScript("OnUpdate", function()
 		else
 			guide(plan.zone, order)
 		end
+		changed()
 	end
 end)
 
@@ -232,12 +262,17 @@ function Expedition.Start()
 	end
 	planning = { zone = zoneID, areas = areas }
 	frame:Show()
+	changed()
 end
 
 -- Drops the areas discovered since the tour was sent. When none are left the expedition ends.
 function Expedition.DropDiscovered()
+	if not Expedition.IsRunning() then
+		return
+	end
+	changed()
 	-- A plan still being made looks at what is left when it is done.
-	if planning or not Expedition.IsRunning() then
+	if planning then
 		return
 	end
 	local left, charted = remaining(tourZone, tour)
@@ -257,4 +292,5 @@ function Expedition.Stop()
 	end
 	running = false
 	api().Cancel(addonName)
+	changed()
 end

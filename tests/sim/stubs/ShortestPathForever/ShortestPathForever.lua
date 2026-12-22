@@ -13,10 +13,28 @@ ShortestPathForever = { API = API }
 local ended = {}
 state.measured = {}
 
+local subscribers = {}
+
+-- Told on the next frame, once however much changed in this one.
+local queued = false
+local function stopChanged()
+	if queued then
+		return
+	end
+	queued = true
+	C_Timer.After(0, function()
+		queued = false
+		for _, callback in ipairs(subscribers) do
+			callback({ stop = true })
+		end
+	end)
+end
+
 local function finish(reason)
 	if state.route then
 		ended[state.route.owner] = reason
 		state.route = nil
+		stopChanged()
 	end
 end
 
@@ -42,6 +60,7 @@ function API.NavigateRoute(owner, stops)
 	end
 	ended[owner] = nil
 	state.route = { owner = owner, stops = copy }
+	stopChanged()
 	return true
 end
 
@@ -97,6 +116,10 @@ function API.Journey()
 	end
 	local goal = state.route.stops[1]
 	return { owner = state.route.owner, goal = { map = goal.map, x = goal.x, y = goal.y, title = goal.title } }
+end
+
+function API.Subscribe(callback)
+	subscribers[#subscribers + 1] = callback
 end
 
 function API.Guidance()

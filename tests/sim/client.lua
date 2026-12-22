@@ -3,7 +3,10 @@ local Client = { SEARING_GORGE = 1427 }
 
 local group, scripted = nil, 0 -- name the folders Client.scripted writes, apart for files run at the same time
 
-Client.addons = { { "tests/sim/stubs/ShortestPathForever", "ShortestPathForever" } }
+Client.addons = {
+	{ os.getenv("FOREVER_CORE") or "../forever-core", "ForeverCore" },
+	{ "tests/sim/stubs/ShortestPathForever", "ShortestPathForever" },
+}
 
 -- `explored` is a live list of the zone's explored overlays, for scenarios to add to.
 function Client.setUp(sim)
@@ -100,6 +103,35 @@ end
 function Client.discover(sim, explored, area)
 	explored[#explored + 1] = Client.overlay(unpack(area))
 	sim:event("MAP_EXPLORATION_UPDATED")
+end
+
+-- What the player reads in the tracker section, top to bottom and joined with " | ", or nil while it is not on screen.
+function Client.tracker(sim)
+	local section = sim.G.UnchartedForeverObjectiveTracker
+	if not (section and section:IsVisible()) then
+		return nil
+	end
+	local texts = {}
+	local function read(frame)
+		for _, region in ipairs({ frame:GetRegions() }) do
+			local text = region:IsObjectType("FontString") and region:IsVisible() and region:GetText()
+			if text and text:find("%w") then
+				texts[#texts + 1] = text
+			end
+		end
+		for _, child in ipairs({ frame:GetChildren() }) do
+			if child:IsVisible() then
+				read(child)
+			end
+		end
+	end
+	read(section)
+	return table.concat(texts, " | ")
+end
+
+function Client.expectTracker(sim, expected, when)
+	local got = Client.tracker(sim)
+	assert(got == expected, ("%s, the tracker shows %s; expected %s"):format(when, tostring(got), tostring(expected)))
 end
 
 -- Another addon sends the player on a journey of its own.
