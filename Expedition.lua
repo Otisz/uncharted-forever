@@ -7,12 +7,12 @@ ns.Expedition = Expedition
 local REQUIRED_FUNCTIONS = { "NavigateRoute", "Cancel", "Ended", "Guidance", "EstimateWalks", "Journey", "Subscribe" }
 local FRAME_MS = 2 -- of planning in a frame, leaving room under 3 ms for the step that crosses it
 
-local running = false
--- The tour being planned: { zone, areas, job, cancel, journey }. job is the coroutine, absent until it can begin.
--- cancel ends its last walking search. journey.key names the journey under way when the player asked.
-local planning
+-- nil while idle, else { zone, paused, plan, tour, unsent }. zone is absent until the player is outside an instance.
+-- plan is the tour being planned: { job, cancel, journey, loading, lost }. job is the coroutine, absent until it can
+-- begin; cancel ends its last walking search; journey.key names the journey under way when the player asked; loading
+-- and lost say what it waits for. tour is the latest one for Shortest Path, unsent while it can't take it.
+local expedition
 local tell, changed = function() end, function() end
-local tourZone, tour -- the tour Shortest Path last accepted
 
 local function api()
 	return ShortestPathForever and ShortestPathForever.API
@@ -39,36 +39,47 @@ function Expedition.OnNews(callback)
 	tell = callback
 end
 
--- An expedition the player cleared in Shortest Path is over. One that another journey replaced is not: starting again
--- there would take guidance from that journey when the player meant to stop.
 function Expedition.IsRunning()
-	return planning ~= nil or running and api().Ended(addonName) ~= "cleared"
+	return expedition ~= nil
 end
 
--- What the player can be shown of the expedition, or nil without one: { zone, discovered, total, planning }.
+function Expedition.IsPaused()
+	return expedition ~= nil and expedition.paused == true
+end
+
+-- Why nothing can be planned or sent now, as a key of ns.Text, or nil. Shortest Path searches no walks and takes no
+-- route in combat, and guides a dead player to their corpse.
+local function blocked()
+	return IsInInstance() and "waitingInstance"
+		or InCombatLockdown() and "waitingCombat"
+		or UnitIsDeadOrGhost("player") and "waitingAlive"
+		or nil
+end
+
+-- What keeps the expedition from continuing for now, as a key of ns.Text, or nil.
+local function waitingFor()
+	local plan, block = expedition.plan, blocked()
+	if block == "waitingInstance" or block and (plan or expedition.unsent) then
+		return block
+	elseif plan and plan.loading then
+		return "waitingLoading"
+	elseif plan and plan.lost then
+		return "waitingPlace"
+	end
+end
+
+-- What the player can be shown of the expedition, or nil without one: { zone, discovered, total, state }. state is a
+-- key of ns.Text, absent while guiding. The first three are absent until the expedition has a zone.
 function Expedition.Status()
-	if not Expedition.IsRunning() then
+	if not expedition then
 		return nil
 	end
-	local zoneID = planning and planning.zone or tourZone
-	local discovered, total = ns.Discovery.Progress(zoneID)
-	return {
-		zone = C_Map.GetMapInfo(zoneID).name,
-		discovered = discovered,
-		total = total,
-		planning = planning ~= nil,
-	}
-end
-
--- Calls back whenever Status may answer something else. Needs a Shortest Path without a Problem.
-function Expedition.OnChange(callback)
-	changed = callback
-	-- The player clearing the journey ends the expedition too, and only Shortest Path sees that.
-	api().Subscribe(function(changes)
-		if changes.stop then
-			callback()
-		end
-	end)
+	local status = { state = expedition.paused and "paused" or waitingFor() or expedition.plan and "planning" or nil }
+	if expedition.zone then
+		status.zone = C_Map.GetMapInfo(expedition.zone).name
+		status.discovered, status.total = ns.Discovery.Progress(expedition.zone)
+	end
+	return status
 end
 
 local function journeysOff()
@@ -87,16 +98,13 @@ local function currentZone()
 	return mapID, here
 end
 
-local function send(zoneID, areas)
+-- Shortest Path refuses routes in combat and where it can't place the player.
+local function send()
 	local stops = {}
-	for i, area in ipairs(areas) do
-		stops[i] = { map = zoneID, x = area.x, y = area.y, title = area.name, hold = true }
+	for i, area in ipairs(expedition.tour) do
+		stops[i] = { map = expedition.zone, x = area.x, y = area.y, title = area.name, hold = true }
 	end
-	if api().NavigateRoute(addonName, stops) ~= true then
-		return false
-	end
-	tourZone, tour = zoneID, areas
-	return true
+	return api().NavigateRoute(addonName, stops) == true
 end
 
 -- The areas of a tour that are still undiscovered, in its order, and whether the zone is charted.
@@ -114,28 +122,73 @@ local function remaining(zoneID, areas)
 	return left, charted
 end
 
-local function finish(zoneID, charted)
+local function finish(charted)
+	local zoneID = expedition.zone
 	Expedition.Stop()
 	tell(charted and "charted" or "nothing", C_Map.GetMapInfo(zoneID).name)
 end
 
+-- The player's place in fractions of a zone's map, beyond 0 to 1 when they are outside it, or nil without a place.
 local function positionIn(zoneID)
 	local position = C_Map.GetPlayerMapPosition(zoneID, "player")
 	if position then
 		local x, y = position:GetXY()
 		return { x = x, y = y }
 	end
+	local here = C_Map.GetBestMapForUnit("player")
+	position = here and C_Map.GetPlayerMapPosition(here, "player")
+	if not position then
+		return nil
+	end
+	local continent, spot = C_Map.GetWorldPosFromMapPos(here, position)
+	local zoneContinent, topLeft = C_Map.GetWorldPosFromMapPos(zoneID, CreateVector2D(0, 0))
+	local _, bottomRight = C_Map.GetWorldPosFromMapPos(zoneID, CreateVector2D(1, 1))
+	if not (spot and topLeft and bottomRight) or continent ~= zoneContinent then
+		return { x = 0.5, y = 0.5 } -- another continent has no direction to come from
+	end
+	local north, west = spot:GetXY()
+	local top, left = topLeft:GetXY()
+	local bottom, right = bottomRight:GetXY()
+	return { x = (west - left) / (right - left), y = (north - top) / (bottom - top) }
 end
 
--- What tells the journey under way from another, or nil without one. Runs in a planning coroutine.
-local function currentJourney()
-	local journey, reason = api().Journey()
-	while reason == "loading" do
-		coroutine.yield()
-		journey, reason = api().Journey()
+-- Gives the expedition the zone the player stands in, or answers why not: a key of ns.Text and a zone's name.
+local function adoptZone()
+	local zoneID, here = currentZone()
+	if not here then
+		return "noPlace"
 	end
+	if not zoneID or #ns.Discovery.Undiscovered(zoneID) == 0 then
+		return "nothing", C_Map.GetMapInfo(zoneID or here).name
+	end
+	if not positionIn(zoneID) then
+		return "noPlace"
+	end
+	expedition.zone = zoneID
+end
+
+-- What tells the journey under way from another, or nil without one. The second answer is true while it can't be told.
+-- An owner's journey stays the same one at its next stop, where its goal changes.
+local function journeyKey()
+	local journey, reason = api().Journey()
 	local goal = journey and journey.goal
-	return goal and table.concat({ journey.owner or "", goal.map, goal.x, goal.y }, ":")
+	return goal and (journey.owner or table.concat({ goal.map, goal.x, goal.y }, ":")), reason == "loading"
+end
+
+-- Runs in the plan's coroutine.
+local function waitToLoad(plan)
+	plan.loading = true
+	coroutine.yield()
+	plan.loading = false
+end
+
+local function currentJourney(plan)
+	local key, loading = journeyKey()
+	while loading do
+		waitToLoad(plan)
+		key, loading = journeyKey()
+	end
+	return key
 end
 
 -- The yards Shortest Path walks from the player to an area's stop, or false. Runs in the plan's coroutine.
@@ -145,7 +198,7 @@ local function measure(plan, start, area)
 		yards = costs[1]
 	end
 	while yards == nil do
-		local targets = { { map = plan.zone, x = area.x, y = area.y } }
+		local targets = { { map = expedition.zone, x = area.x, y = area.y } }
 		local cancel, refusal = api().EstimateWalks(addonName, from, targets, answer)
 		plan.cancel = cancel
 		if cancel then
@@ -153,9 +206,9 @@ local function measure(plan, start, area)
 				coroutine.yield()
 			end
 		elseif refusal == "floor" and from == "player" then
-			from = { map = plan.zone, x = start.x, y = start.y }
+			from = { map = expedition.zone, x = start.x, y = start.y }
 		elseif refusal == "loading" then
-			coroutine.yield()
+			waitToLoad(plan)
 		else
 			return false
 		end
@@ -167,58 +220,108 @@ local function interrupt(plan)
 	if plan.cancel then
 		plan.cancel()
 	end
-	plan.job, plan.cancel = nil, nil
+	plan.job, plan.cancel, plan.loading, plan.lost = nil, nil, nil, nil
+end
+
+local frame = CreateFrame("Frame")
+frame:Hide()
+
+-- Ends planning and forgets the tour, which leaves nothing for the frame to do.
+local function dropTour()
+	if expedition.plan then
+		interrupt(expedition.plan)
+	end
+	expedition.plan, expedition.tour, expedition.unsent = nil, nil, nil
+	frame:Hide()
+end
+
+local function pause()
+	dropTour()
+	expedition.paused = true
+end
+
+-- Shortest Path forgets how a journey ended when its owner sends another, so a reason here means guidance was lost.
+local function noticeLoss()
+	if expedition and expedition.tour and api().Ended(addonName) then
+		pause()
+	end
+end
+
+-- Calls back whenever Status may answer something else. Needs a Shortest Path without a Problem.
+function Expedition.OnChange(callback)
+	changed = callback
+	api().Subscribe(function(changes)
+		if changes.stop then
+			noticeLoss()
+			callback()
+		end
+	end)
 end
 
 local deadline
-local function pause()
+local function yieldWhenLate()
 	if debugprofilestop() > deadline then
 		coroutine.yield()
 	end
 end
 
-local function begin(plan, start)
+-- False when the plan can't begin, which may have ended the expedition.
+local function begin(plan)
+	if not plan.journey then
+		local key, loading = journeyKey()
+		plan.loading = loading
+		if loading then
+			return false
+		end
+		plan.journey = { key = key }
+	end
+	if not expedition.zone then
+		local problem, name = adoptZone()
+		if problem and problem ~= "noPlace" then
+			Expedition.Stop()
+			tell(problem, name)
+			return false
+		end
+	end
+	local zoneID = expedition.zone
+	local start = zoneID and positionIn(zoneID)
+	plan.lost = not start
+	if not start then
+		return false
+	end
+	local areas, charted = ns.Discovery.Undiscovered(zoneID)
+	if #areas == 0 then
+		finish(charted)
+		return false
+	end
 	plan.job = coroutine.create(function()
-		plan.journey = plan.journey or { key = currentJourney() }
-		local zone = ns.Zones[plan.zone]
-		local order = ns.Planner.Order(start, plan.areas, zone.size, ns.Walks[plan.zone], function(area)
+		local order = ns.Planner.Order(start, areas, ns.Zones[zoneID].size, ns.Walks[zoneID], function(area)
 			return measure(plan, start, area)
-		end, pause)
-		return order, currentJourney() ~= plan.journey.key
+		end, yieldWhenLate)
+		local journey = currentJourney(plan)
+		return order, journey ~= nil and journey ~= plan.journey.key
 	end)
+	return true
 end
 
-local function guide(zoneID, order)
-	local left, charted = remaining(zoneID, order)
+local function guide(order)
+	local left, charted = remaining(expedition.zone, order)
 	if #left == 0 then
-		finish(zoneID, charted)
+		finish(charted)
 		return
 	end
-	running = send(zoneID, left)
-	if not running then
+	dropTour()
+	expedition.tour = left
+	if not send() then
+		pause()
 		tell(journeysOff() and "journeysOff" or "refused")
 	end
 end
 
-local frame = CreateFrame("Frame")
-frame:Hide()
-frame:SetScript("OnUpdate", function()
-	local plan = planning
-	-- Shortest Path searches no walks and takes no route in combat, and a fight moves the player, so the plan begins
-	-- again after it.
-	if InCombatLockdown() then
-		interrupt(plan)
-		return
-	end
+local function continuePlan(plan)
 	deadline = debugprofilestop() + FRAME_MS
-	if not plan.job then
-		local start = positionIn(plan.zone)
-		if not start then
-			Expedition.Stop()
-			tell("noPlace")
-			return
-		end
-		begin(plan, start)
+	if not plan.job and not begin(plan) then
+		return
 	end
 	local job = plan.job
 	local ok, order, overtaken = coroutine.resume(job)
@@ -226,16 +329,56 @@ frame:SetScript("OnUpdate", function()
 		Expedition.Stop()
 		error(order, 0)
 	elseif coroutine.status(job) == "dead" then
-		planning = nil
-		frame:Hide()
 		if overtaken then
-			tell("overtaken", C_Map.GetMapInfo(plan.zone).name)
+			pause()
+			tell("overtaken")
 		else
-			guide(plan.zone, order)
+			guide(order)
 		end
 		changed()
 	end
+end
+
+local shownWait
+
+-- Shown while there is a tour to plan or to send.
+frame:SetScript("OnUpdate", function()
+	noticeLoss()
+	local plan = expedition.plan
+	if blocked() then
+		-- The player may be elsewhere afterwards, so the plan begins again.
+		if plan then
+			interrupt(plan)
+		end
+	elseif plan then
+		continuePlan(plan)
+	elseif expedition.unsent and send() then
+		expedition.unsent = nil
+		frame:Hide()
+	end
+	local wait = expedition and waitingFor()
+	if wait ~= shownWait then
+		shownWait = wait
+		changed()
+	end
 end)
+
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+frame:SetScript("OnEvent", function()
+	changed()
+end)
+
+local function startPlanning()
+	expedition.paused, shownWait = nil, nil
+	expedition.plan = {}
+	-- Before any wait, so that a journey started during it counts as another. A dead player's is the run to the corpse.
+	local key, loading = journeyKey()
+	if not loading and not UnitIsDeadOrGhost("player") then
+		expedition.plan.journey = { key = key }
+	end
+	frame:Show()
+	changed()
+end
 
 -- The tour is planned over the next frames, so what stops it can be told after this returns.
 function Expedition.Start()
@@ -246,51 +389,68 @@ function Expedition.Start()
 	if journeysOff() then
 		return tell("journeysOff")
 	end
+	expedition = {}
+	if not IsInInstance() then
+		local name
+		problem, name = adoptZone()
+		if problem then
+			expedition = nil
+			return tell(problem, name)
+		end
+	end
+	startPlanning()
+	-- The tracker column lays nothing out in combat, so the section can't say this.
 	if InCombatLockdown() then
-		return tell("refused")
+		tell(IsInInstance() and "startsAfterInstance" or "startsAfterCombat")
 	end
-	local zoneID, here = currentZone()
-	if not here then
-		return tell("noPlace")
+end
+
+function Expedition.Pause()
+	if not expedition or expedition.paused then
+		return
 	end
-	local areas = zoneID and ns.Discovery.Undiscovered(zoneID) or {}
-	if #areas == 0 then
-		return tell("nothing", C_Map.GetMapInfo(zoneID or here).name)
-	end
-	if not positionIn(zoneID) then
-		return tell("noPlace")
-	end
-	planning = { zone = zoneID, areas = areas }
-	frame:Show()
+	pause()
+	api().Cancel(addonName)
 	changed()
 end
 
--- Drops the areas discovered since the tour was sent. When none are left the expedition ends.
-function Expedition.DropDiscovered()
-	if not Expedition.IsRunning() then
+function Expedition.Resume()
+	if not Expedition.IsPaused() then
 		return
 	end
+	if journeysOff() then
+		return tell("journeysOff")
+	end
+	startPlanning()
+end
+
+-- Drops the areas discovered since the tour was planned. When none are left the expedition ends.
+function Expedition.DropDiscovered()
+	if not expedition then
+		return
+	end
+	noticeLoss()
 	changed()
 	-- A plan still being made looks at what is left when it is done.
-	if planning then
+	if expedition.plan or not expedition.zone then
 		return
 	end
-	local left, charted = remaining(tourZone, tour)
+	local tour = expedition.tour
+	local left, charted = remaining(expedition.zone, tour or ns.Discovery.Undiscovered(expedition.zone))
 	if #left == 0 then
-		finish(tourZone, charted)
-	-- Shortest Path forgets how a journey ended when its owner sends another, so a reason here means guidance was lost.
-	elseif #left < #tour and not api().Ended(addonName) then
-		send(tourZone, left)
+		finish(charted)
+	elseif tour and #left < #tour then
+		expedition.tour = left
+		expedition.unsent = not send() or nil
+		frame:SetShown(expedition.unsent == true)
 	end
 end
 
 function Expedition.Stop()
-	if planning then
-		interrupt(planning)
-		planning = nil
-		frame:Hide()
+	if expedition then
+		dropTour()
+		expedition = nil
 	end
-	running = false
 	api().Cancel(addonName)
 	changed()
 end

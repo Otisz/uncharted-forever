@@ -11,9 +11,12 @@ read_globals = {
 	"C_Map",
 	"C_MapExplorationInfo",
 	"CreateFrame",
+	"CreateVector2D",
 	"ForeverCore",
 	"InCombatLockdown",
+	"IsInInstance",
 	"ShortestPathForever",
+	"UnitIsDeadOrGhost",
 	"debugprofilestop",
 }
 files["tests/sim/stubs"] = {

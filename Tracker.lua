@@ -5,13 +5,18 @@ local Tracker = {}
 ns.Tracker = Tracker
 
 local ORDER = 5 -- no other Forever addon's; ForeverCore's wow-forever-addon skill lists theirs under WFA-5
-local BLOCK = "zone"
+local BLOCK, STATE = "zone", "state"
 
 local section
 local Mixin = {}
 
-local function progress(status)
-	return ns.Text.progress:format(status.zone, status.discovered, status.total)
+-- The block's title and the line under it, if any. Without a zone yet, the state is all there is to show.
+local function describe(status)
+	local state = status.state and ns.Text[status.state]
+	if not status.zone then
+		return state
+	end
+	return ns.Text.progress:format(status.zone, status.discovered, status.total), state
 end
 
 -- Only drawn blocks keep the section on screen, so without an expedition it goes away.
@@ -21,9 +26,10 @@ function Mixin:LayoutContents()
 		return
 	end
 	local block = self:GetBlock(BLOCK)
-	block:SetHeader(progress(status))
-	if status.planning then
-		block:AddObjective("state", ns.Text.planning, nil, true)
+	local title, state = describe(status)
+	block:SetHeader(title)
+	if state then
+		block:AddObjective(STATE, state, nil, true)
 	end
 	self:LayoutBlock(block)
 end
@@ -35,6 +41,11 @@ end
 local function fillMenu(_, menu)
 	-- An expedition that ends in combat stays on screen until the column may lay out again.
 	if ns.Expedition.IsRunning() then
+		if ns.Expedition.IsPaused() then
+			menu:Primary(ns.Text.resume, ns.Expedition.Resume)
+		else
+			menu:Primary(ns.Text.pause, ns.Expedition.Pause)
+		end
 		menu:End(ns.Text.stop, ns.Expedition.Stop)
 	end
 end
@@ -67,6 +78,8 @@ function Tracker.Refresh()
 	-- The column lays nothing out in combat, but a line already there can change its text.
 	local status = ns.Expedition.Status()
 	if status then
-		ForeverCore.TrackerSection.UpdateText(section, { { key = BLOCK, title = progress(status) } })
+		local title, state = describe(status)
+		local rows = state and { { key = STATE, text = state } }
+		ForeverCore.TrackerSection.UpdateText(section, { { key = BLOCK, title = title, rows = rows } })
 	end
 end

@@ -3,7 +3,8 @@
 -- `journeysOff` the player's own switch, `without` a function an older version lacks, or "API" for all of them.
 -- `walk(target)` answers a walking search from the player in yards; without it, or with false, there is no way on foot.
 -- `measured` lists the searches started as { from, target }, `searching` is the one under way, and `refuseWalk(from)`
--- may give a reason to refuse one.
+-- may give a reason to refuse one. `loading` is true while the addon is still building its data.
+-- `sent` counts the routes accepted. While the player is dead, `Journey` answers with the run to their corpse.
 ShortestPathStandIn = ShortestPathStandIn or {}
 local state = ShortestPathStandIn
 
@@ -11,7 +12,7 @@ local API = { version = 2, minor = 18 }
 ShortestPathForever = { API = API }
 
 local ended = {}
-state.measured = {}
+state.measured, state.sent = {}, 0
 
 local subscribers = {}
 
@@ -42,13 +43,19 @@ function state.Clear()
 	finish("cleared")
 end
 
+-- The player reaches the first of several stops.
+function state.Advance()
+	table.remove(state.route.stops, 1)
+	stopChanged()
+end
+
 function state.TurnJourneysOff()
 	state.journeysOff = true
 	finish("cleared")
 end
 
 function API.NavigateRoute(owner, stops)
-	if InCombatLockdown() or state.journeysOff or #stops < 1 or #stops > 64 then
+	if InCombatLockdown() or IsInInstance() or state.loading or state.journeysOff or #stops < 1 or #stops > 64 then
 		return false
 	end
 	local copy = {}
@@ -60,6 +67,7 @@ function API.NavigateRoute(owner, stops)
 	end
 	ended[owner] = nil
 	state.route = { owner = owner, stops = copy }
+	state.sent = state.sent + 1
 	stopChanged()
 	return true
 end
@@ -67,7 +75,9 @@ end
 -- Searches pause in combat, and never answer inside the call.
 function API.EstimateWalks(owner, from, targets, callback)
 	assert(type(owner) == "string" and #targets == 1, "one target from one owner is all the stand-in takes")
-	local refusal = InCombatLockdown() and "combat" or state.refuseWalk and state.refuseWalk(from)
+	local refusal = state.loading and "loading"
+		or InCombatLockdown() and "combat"
+		or state.refuseWalk and state.refuseWalk(from)
 	if refusal then
 		return nil, refusal
 	end
@@ -107,10 +117,19 @@ function API.Cancel(owner)
 end
 
 function API.Ended(owner)
+	if state.loading then
+		return nil, "loading"
+	end
 	return ended[owner], not ended[owner] and "none" or nil
 end
 
 function API.Journey()
+	if state.loading then
+		return nil, "loading"
+	end
+	if UnitIsDeadOrGhost("player") then
+		return { goal = { map = 1427, x = 0.9, y = 0.9, title = "Corpse" } }
+	end
 	if not state.route then
 		return nil, "none"
 	end
@@ -123,6 +142,9 @@ function API.Subscribe(callback)
 end
 
 function API.Guidance()
+	if state.loading then
+		return nil, "loading"
+	end
 	return nil, state.journeysOff and "disabled" or "none"
 end
 

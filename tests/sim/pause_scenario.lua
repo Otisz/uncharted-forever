@@ -1,0 +1,177 @@
+-- luacheck: globals scenario
+-- What pauses an expedition, and how the player resumes it.
+local Client = dofile("tests/sim/client.lua")
+scenario = Client.group("pause", scenario)
+local WITH_SHORTEST_PATH = { addons = Client.addons }
+local TWO_STOPS = { { 0.3, 0.5 }, { 0.44, 0.5 } }
+local PAUSED = "Expedition | Sengende Schlucht 0/7 | Paused"
+local FIREWATCH_RIDGE = { 85, 30, 512, 512 } -- 1442, the first stop
+
+local function startGuided(sim)
+	local explored = Client.setUp(sim)
+	sim:login()
+	sim:advance(3)
+	Client.start(sim)
+	sim:advance(1)
+	return explored
+end
+
+scenario("another journey taking over pauses the expedition for good", WITH_SHORTEST_PATH, function(sim)
+	startGuided(sim)
+	Client.takeOver(sim)
+	sim:advance(1)
+	Client.expectTracker(sim, PAUSED, "taken over")
+	sim.G.ShortestPathStandIn.Clear()
+	sim:enterCombat()
+	sim:leaveCombat()
+	sim:event("PLAYER_ENTERING_WORLD")
+	sim:advance(5)
+	assert(not sim.G.ShortestPathStandIn.route, "guidance is not taken back once the other journey is over")
+	Client.expectTracker(sim, PAUSED, "after the other journey")
+end)
+
+scenario("clearing the route in Shortest Path pauses the expedition", WITH_SHORTEST_PATH, function(sim)
+	startGuided(sim)
+	sim.G.ShortestPathStandIn.Clear()
+	sim:advance(5)
+	Client.expectTracker(sim, PAUSED, "cleared")
+	assert(not sim.G.ShortestPathStandIn.route, "the route stays cleared")
+end)
+
+scenario("the menu pauses and resumes", WITH_SHORTEST_PATH, function(sim)
+	startGuided(sim)
+	assert(not Client.openMenu(sim)["Resume"], "there is nothing to resume while guided")
+	sim:pressEscape()
+	Client.choose(sim, "Pause")
+	assert(not sim.G.ShortestPathStandIn.route, "guidance ends")
+	sim:advance(1)
+	Client.expectTracker(sim, PAUSED, "paused")
+	assert(not Client.openMenu(sim)["Pause"], "it can't be paused twice")
+	sim:pressEscape()
+	Client.choose(sim, "Resume")
+	sim:advance(3)
+	assert(#Client.titles(sim) == 7, "the tour is sent again")
+	Client.expectTracker(sim, "Expedition | Sengende Schlucht 0/7", "resumed")
+	assert(#sim.chat == 0, "nothing needs saying")
+end)
+
+-- From the west end 1 comes first, from the east end 2.
+scenario("resuming plans from where the player stands now", Client.scripted(TWO_STOPS), function(sim)
+	Client.setUp(sim)
+	sim.world.player.x, sim.world.player.y = 0.1, 0.5
+	sim:login()
+	sim:advance(3)
+	Client.start(sim)
+	Client.expectTitles(sim, "Gebiet 1, Gebiet 2")
+	Client.takeOver(sim)
+	sim.world.player.x = 0.6
+	sim:advance(1)
+	Client.choose(sim, "Resume")
+	sim:advance(3)
+	Client.expectTitles(sim, "Gebiet 2, Gebiet 1")
+end)
+
+-- The zone's map covers 1000 yards from the world's 0, 0; the neighbour's lies east of it.
+scenario("resuming in another zone plans from there, for the same zone", Client.scripted(TWO_STOPS), function(sim)
+	Client.setUp(sim)
+	local neighbour = 1428
+	sim.world.maps[neighbour] = { name = "Brennende Steppe", parent = 1415, mapType = 3 }
+	sim.impl["C_Map.GetPlayerMapPosition"] = function(map)
+		local player = sim.world.player
+		return map == player.map and sim.G.CreateVector2D(player.x, player.y) or nil
+	end
+	sim.impl["C_Map.GetWorldPosFromMapPos"] = function(map, position)
+		local x, y = position:GetXY()
+		return 0, sim.G.CreateVector2D(-1000 * y, -1000 * (map == neighbour and x + 1 or x))
+	end
+	sim.world.player.x, sim.world.player.y = 0.1, 0.5
+	sim:login()
+	sim:advance(3)
+	Client.start(sim)
+	Client.expectTitles(sim, "Gebiet 1, Gebiet 2")
+	sim:advance(1)
+	Client.choose(sim, "Pause")
+	sim.world.player.map = neighbour
+	sim:advance(1)
+	Client.choose(sim, "Resume")
+	sim:advance(3)
+	Client.expectTitles(sim, "Gebiet 2, Gebiet 1")
+	assert(sim.G.ShortestPathStandIn.route.stops[1].map == Client.SEARING_GORGE, "the zone is the expedition's")
+end)
+
+scenario("the paused section keeps counting discoveries", WITH_SHORTEST_PATH, function(sim)
+	local explored = startGuided(sim)
+	Client.choose(sim, "Pause")
+	Client.discover(sim, explored, FIREWATCH_RIDGE)
+	sim:advance(1)
+	Client.expectTracker(sim, "Expedition | Sengende Schlucht 1/7 | Paused", "after a discovery")
+	assert(not sim.G.ShortestPathStandIn.route, "and stays paused")
+	Client.choose(sim, "Resume")
+	sim:advance(3)
+	assert(#Client.titles(sim) == 6, "the discovered area is left out")
+end)
+
+scenario("discovering the last area while paused charts the zone", Client.scripted({ { 0.3, 0.5 } }), function(sim)
+	local explored = Client.setUp(sim)
+	sim:login()
+	sim:advance(3)
+	Client.start(sim)
+	sim:advance(1)
+	Client.takeOver(sim)
+	sim:advance(1)
+	Client.discover(sim, explored, { 10, 0, 9, 9 })
+	sim:advance(1)
+	assert(#sim.chat == 1 and sim.chat[1]:find("is charted", 1, true), "one line says so")
+	Client.expectTracker(sim, nil, "charted")
+	Client.expectTitles(sim, "Theirs")
+end)
+
+scenario("pausing while planning cancels the search", WITH_SHORTEST_PATH, function(sim)
+	Client.setUp(sim)
+	sim:login()
+	sim:advance(3)
+	sim.G.ShortestPathStandIn.loading = true
+	sim:slash("/uncharted")
+	sim:advance(1)
+	Client.choose(sim, "Pause")
+	sim.G.ShortestPathStandIn.loading = false
+	sim:advance(5)
+	assert(not sim.G.ShortestPathStandIn.route, "nothing starts")
+	Client.expectTracker(sim, PAUSED, "paused while planning")
+end)
+
+scenario("a journey started while planning pauses the expedition", WITH_SHORTEST_PATH, function(sim)
+	Client.setUp(sim)
+	sim:login()
+	sim:advance(3)
+	Client.startSearching(sim)
+	Client.takeOver(sim)
+	sim:advance(3)
+	Client.expectTitles(sim, "Theirs")
+	Client.expectTracker(sim, PAUSED, "overtaken")
+	assert(#sim.chat == 1 and sim.chat[1]:find("Another journey", 1, true), "one line says why")
+	Client.choose(sim, "Resume")
+	sim:advance(3)
+	assert(#Client.titles(sim) == 7, "resuming takes over")
+end)
+
+scenario("the command stops a paused expedition", WITH_SHORTEST_PATH, function(sim)
+	startGuided(sim)
+	sim.G.ShortestPathStandIn.Clear()
+	sim:advance(1)
+	sim:slash("/uncharted")
+	sim:advance(1)
+	Client.expectTracker(sim, nil, "stopped")
+	assert(not sim.G.ShortestPathStandIn.route, "no journey starts")
+end)
+
+scenario("resuming with Journeys off explains it and stays paused", WITH_SHORTEST_PATH, function(sim)
+	startGuided(sim)
+	sim.G.ShortestPathStandIn.TurnJourneysOff()
+	sim:advance(1)
+	Client.expectTracker(sim, PAUSED, "Journeys turned off")
+	Client.choose(sim, "Resume")
+	sim:advance(1)
+	assert(#sim.chat == 1 and sim.chat[1]:find("Enable journeys", 1, true), "one line says how to fix it")
+	Client.expectTracker(sim, PAUSED, "still off")
+end)

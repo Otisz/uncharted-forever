@@ -112,17 +112,6 @@ scenario("discoveries in another zone leave the tour alone and count there later
 	assert(sim.chat[#sim.chat]:find("no undiscovered areas to guide you to in Mondlichtung", 1, true), "and it says so")
 end)
 
-scenario("a discovery Shortest Path refuses to act on is sent with the next one", WITH_SHORTEST_PATH, function(sim)
-	local explored = Client.setUp(sim)
-	sim:login()
-	Client.start(sim)
-	sim:enterCombat()
-	Client.discover(sim, explored, FIREWATCH_RIDGE)
-	sim:leaveCombat()
-	sim:event("MAP_EXPLORATION_UPDATED")
-	Client.expectTitles(sim, "Gebiet 246, Gebiet 1957, Gebiet 1444, Gebiet 1958, Gebiet 247, Gebiet 1959")
-end)
-
 scenario("a zone keeping an area no stop can discover is not called charted", WITH_SHORTEST_PATH, function(sim)
 	Client.setUp(sim)
 	local azshara, explored = 1447, {}

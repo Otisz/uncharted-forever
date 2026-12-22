@@ -33,8 +33,12 @@ Said of an undiscovered area the expedition passes over, because the player skip
 _Avoid_: Ignored, blacklisted, excluded
 
 **Paused**:
-Said of an expedition that has lost guidance to another journey or the player, and waits for the player to resume it.
+Said of an expedition that has lost guidance to another journey or the player, or was refused it, and waits for the player to resume it.
 _Avoid_: Stopped, suspended, cancelled
+
+**Waiting**:
+Said of an expedition the game keeps from continuing for now: in combat, in an instance, while dead, without a place on the map, or while Shortest Path is loading. It continues by itself.
+_Avoid_: Paused, blocked, on hold
 
 **Eligible zone**:
 A zone with undiscovered areas not set aside, whose known minimum level is at or below the character's, unless the player allows zones above their level, and which is not enemy territory, unless the player allows that too. The zone the character stands in is always eligible while it has such areas.

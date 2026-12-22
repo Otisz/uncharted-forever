@@ -35,6 +35,18 @@ function Client.start(sim)
 	error("no route was sent")
 end
 
+-- Types /uncharted and stops the clock while the first walk is being searched.
+function Client.startSearching(sim)
+	sim.G.SlashCmdList.UNCHARTEDFOREVER()
+	for _ = 1, 100 do
+		if sim.G.ShortestPathStandIn.searching then
+			return
+		end
+		sim:advance(0.01)
+	end
+	error("no walk was searched")
+end
+
 -- Options for a scenario whose addon has one zone in place of the generated data, Searing Gorge's map made 1000 yards
 -- wide and high. stops: { x, y } each, whose areas are named "Gebiet 1" and on. walks[n][m]: yards from stop n to m,
 -- false for no way on foot; without it no distances are known.
@@ -132,6 +144,25 @@ end
 function Client.expectTracker(sim, expected, when)
 	local got = Client.tracker(sim)
 	assert(got == expected, ("%s, the tracker shows %s; expected %s"):format(when, tostring(got), tostring(expected)))
+end
+
+-- Right-clicks a part of the section, its header by default, and gives the menu's rows by their text.
+function Client.openMenu(sim, frame, script)
+	frame = frame or sim.G.UnchartedForeverObjectiveTracker.Header
+	sim:input(function()
+		sim.widgets.dispatch(frame, script or "OnMouseUp", "RightButton")
+	end)
+	local rows = {}
+	for _, row in ipairs(sim.G.ForeverCoreContextMenu.rows) do
+		if row:IsShown() and row:GetText() then
+			rows[row:GetText()] = row
+		end
+	end
+	return rows
+end
+
+function Client.choose(sim, text)
+	sim:click(assert(Client.openMenu(sim)[text], "the menu offers " .. text))
 end
 
 -- Another addon sends the player on a journey of its own.

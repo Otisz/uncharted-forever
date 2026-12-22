@@ -38,35 +38,14 @@ end)
 
 scenario("the section says when the tour is being planned", WITH_SHORTEST_PATH, function(sim)
 	Client.setUp(sim)
-	local loading = true
-	sim.G.ShortestPathStandIn = {
-		refuseWalk = function()
-			return loading and "loading"
-		end,
-	}
 	sim:login()
 	sim:advance(3)
-	sim:slash("/uncharted")
-	sim:advance(1)
+	Client.startSearching(sim)
+	sim:advance(0.03)
 	Client.expectTracker(sim, "Expedition | Sengende Schlucht 0/7 | Planning the tour", "while planning")
-	loading = false
 	sim:advance(3)
 	Client.expectTracker(sim, "Expedition | Sengende Schlucht 0/7", "once guided")
 end)
-
--- Right-clicks a part of the section and gives the menu's rows by their text.
-local function openMenu(sim, frame, script)
-	sim:input(function()
-		sim.widgets.dispatch(frame, script, "RightButton")
-	end)
-	local rows = {}
-	for _, row in ipairs(sim.G.ForeverCoreContextMenu.rows) do
-		if row:IsShown() and row:GetText() then
-			rows[row:GetText()] = row
-		end
-	end
-	return rows
-end
 
 for _, part in ipairs({ "header", "zone's line" }) do
 	scenario("the menu on the " .. part .. " stops the expedition", WITH_SHORTEST_PATH, function(sim)
@@ -78,9 +57,9 @@ for _, part in ipairs({ "header", "zone's line" }) do
 		local section = sim.G.UnchartedForeverObjectiveTracker
 		local menu
 		if part == "header" then
-			menu = openMenu(sim, section.Header, "OnMouseUp")
+			menu = Client.openMenu(sim)
 		else
-			menu = openMenu(sim, section.firstBlock.HeaderButton, "OnClick")
+			menu = Client.openMenu(sim, section.firstBlock.HeaderButton, "OnClick")
 		end
 		sim:click(assert(menu["Stop"], "the menu offers Stop"))
 		assert(not sim.G.ShortestPathStandIn.route, "the journey is cancelled")
@@ -89,17 +68,6 @@ for _, part in ipairs({ "header", "zone's line" }) do
 	end)
 end
 
-scenario("clearing the journey in Shortest Path takes the section away", WITH_SHORTEST_PATH, function(sim)
-	Client.setUp(sim)
-	sim:login()
-	sim:advance(3)
-	Client.start(sim)
-	sim:advance(1)
-	sim.G.ShortestPathStandIn.Clear()
-	sim:advance(1)
-	Client.expectTracker(sim, nil, "cleared")
-end)
-
 scenario("an expedition stopped in combat leaves the column after it", WITH_SHORTEST_PATH, function(sim)
 	Client.setUp(sim)
 	sim:login()
@@ -107,10 +75,10 @@ scenario("an expedition stopped in combat leaves the column after it", WITH_SHOR
 	Client.start(sim)
 	sim:advance(1)
 	sim:enterCombat()
-	local menu = openMenu(sim, sim.G.UnchartedForeverObjectiveTracker.Header, "OnMouseUp")
+	local menu = Client.openMenu(sim)
 	sim:click(assert(menu["Stop"], "the menu offers Stop in combat"))
 	assert(not sim.G.ShortestPathStandIn.route, "the journey is cancelled at once")
-	menu = openMenu(sim, sim.G.UnchartedForeverObjectiveTracker.Header, "OnMouseUp")
+	menu = Client.openMenu(sim)
 	assert(not menu["Stop"], "there is nothing left to stop")
 	sim:leaveCombat()
 	sim:advance(1)
