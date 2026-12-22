@@ -6,6 +6,9 @@ ns.Text = {
 	outdated = "Update Shortest Path Forever: this version is too old to guide an expedition.",
 	journeysOff = 'Journeys are off. Turn on "Enable journeys" in Shortest Path Forever\'s settings, then try again.',
 	nothing = "There are no undiscovered areas to guide you to in %s.",
+	allSetAside = "The areas left to discover in %s are set aside. "
+		.. "Right-click Uncharted Forever in the minimap's addon menu to bring them back.",
+	noneSetAside = "No area is set aside here.",
 	charted = "%s is charted.",
 	noPlace = "You can't start an expedition here.",
 	overtaken = "Another journey started while your tour was being planned, so your expedition is paused.",
@@ -22,6 +25,12 @@ ns.Text = {
 	waitingPlace = "Waiting for your place on the map",
 	pause = "Pause",
 	resume = "Resume",
+	skip = "Skip this area",
+	bringBack = "Bring back an area",
+	areaSetAside = "%s (%s)", -- area, one of the three reasons below
+	skipped = "skipped",
+	unreachable = "no way there",
+	enemyCapital = "enemy capital",
 	stop = "Stop",
 	refused = "Shortest Path Forever can't start a journey right now. Try again in a moment.",
 }

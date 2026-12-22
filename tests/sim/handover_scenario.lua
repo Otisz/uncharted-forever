@@ -1,0 +1,26 @@
+-- luacheck: globals scenario
+-- Losing guidance and taking it back, with the real Shortest Path Forever and its walking maps.
+local Client = dofile("tests/sim/client.lua")
+scenario = Client.group("handover", scenario)
+
+scenario("clearing and taking over pause the expedition", { addons = Client.realAddons }, function(sim)
+	Client.setUp(sim)
+	Client.enterWorld(sim, Client.SEARING_GORGE_IN_THE_WORLD)(0.38, 0.30)
+	sim:login()
+	sim:advance(1)
+	local API = sim.G.ShortestPathForever.API
+	sim:slash("/uncharted")
+	Client.awaitJourney(sim)
+	sim:advance(1)
+	Client.expectTracker(sim, "Expedition | Sengende Schlucht 0/7", "started")
+	sim:slash("/path clear")
+	sim:advance(1)
+	assert(not API.Active(), "the player cleared the journey")
+	Client.expectTracker(sim, "Expedition | Sengende Schlucht 0/7 | Paused", "cleared in Shortest Path")
+	Client.choose(sim, "Resume")
+	assert(Client.awaitJourney(sim).goal.title == "Gebiet 1442", "resumed")
+	Client.takeOver(sim)
+	sim:advance(2)
+	assert(API.JourneyState().owner == "OtherAddon", "the other journey goes on")
+	Client.expectTracker(sim, "Expedition | Sengende Schlucht 0/7 | Paused", "taken over")
+end)

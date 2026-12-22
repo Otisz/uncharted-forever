@@ -170,6 +170,16 @@ def reachable(points_by_map):
         return dict(zip(points_by_map, pool.map(ask, points_by_map), strict=True))
 
 
+def heights(points_by_map):
+    """For each map's world points, the height of the ground there in yards."""
+
+    def ask(map_id):
+        return lua("heights.lua", map_id, asked="".join(f"{x} {y}\n" for x, y in points_by_map[map_id]))
+
+    with ThreadPoolExecutor() as pool:
+        return dict(zip(points_by_map, pool.map(ask, points_by_map), strict=True))
+
+
 def walks(points_by_zone):
     """For each zone's (map ID, world points), a row a point: the yards to walk from it to every point, or None."""
 

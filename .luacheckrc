@@ -4,18 +4,22 @@ exclude_files = { "tools/.cache/**", "Data/Areas.lua", "Data/Walks.lua" }
 globals = {
 	"SLASH_UNCHARTEDFOREVER1",
 	"SlashCmdList",
+	"UnchartedForeverCharDB",
 	"UnchartedForever_OnAddonCompartmentClick",
 }
 read_globals = {
 	"C_AddOns",
 	"C_Map",
 	"C_MapExplorationInfo",
+	"CopyTable",
 	"CreateFrame",
 	"CreateVector2D",
 	"ForeverCore",
 	"InCombatLockdown",
 	"IsInInstance",
 	"ShortestPathForever",
+	"UIParent",
+	"UnitFactionGroup",
 	"UnitIsDeadOrGhost",
 	"debugprofilestop",
 }

@@ -16,7 +16,7 @@ local function isExplored(key, explored)
 	return false
 end
 
--- The areas of a zone the current character has not discovered, as { key, name, x, y } at their main stop.
+-- The areas of a zone the current character has not discovered, as { key, name, x, y, z } at their main stop.
 -- An area with no usable stop is left out, as there is nowhere to guide the player to, but keeps the second answer,
 -- whether the zone is charted, false.
 function Discovery.Undiscovered(zoneID)
@@ -27,7 +27,8 @@ function Discovery.Undiscovered(zoneID)
 		if not isExplored(key, explored) then
 			charted = false
 			if stop then
-				found[#found + 1] = { key = key, name = C_Map.GetAreaInfo(area.ids[1]), x = stop[1], y = stop[2] }
+				local name = C_Map.GetAreaInfo(area.ids[1])
+				found[#found + 1] = { key = key, name = name, x = stop[1], y = stop[2], z = stop[3] }
 			end
 		end
 	end

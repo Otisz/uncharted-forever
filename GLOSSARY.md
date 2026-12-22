@@ -29,7 +29,7 @@ A spot of walkable ground inside an area, and that area's place in a tour. An ar
 _Avoid_: Waypoint, checkpoint, point
 
 **Set aside**:
-Said of an undiscovered area the expedition passes over, because the player skipped it, it cannot be reached, or every stop tried there failed to discover it. It stays undiscovered, so its zone is not charted, and the player can bring it back.
+Said of an undiscovered area the expedition passes over, because the player skipped it, it is a capital of the enemy faction, it cannot be reached, or every stop tried there failed to discover it. It stays undiscovered, so its zone is not charted, and the player can bring it back.
 _Avoid_: Ignored, blacklisted, excluded
 
 **Paused**:

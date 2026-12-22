@@ -6,6 +6,7 @@ ns.Tracker = Tracker
 
 local ORDER = 5 -- no other Forever addon's; ForeverCore's wow-forever-addon skill lists theirs under WFA-5
 local BLOCK, STATE = "zone", "state"
+local MENU_EXTENT = 400 -- pixels, 20 rows; a longer list scrolls
 
 local section
 local Mixin = {}
@@ -38,6 +39,15 @@ function Mixin:OnBlockHeaderClick(block, button)
 	return ForeverCore.TrackerHost.HandleBlockHeaderClick(self, block, button)
 end
 
+local function listSetAside(menu, areas)
+	menu:SetScrollMode(MENU_EXTENT)
+	for _, area in ipairs(areas) do
+		menu:CreateButton(ns.Text.areaSetAside:format(area.name, ns.Text[area.reason]), function()
+			ns.Expedition.BringBack(area)
+		end)
+	end
+end
+
 local function fillMenu(_, menu)
 	-- An expedition that ends in combat stays on screen until the column may lay out again.
 	if ns.Expedition.IsRunning() then
@@ -45,6 +55,16 @@ local function fillMenu(_, menu)
 			menu:Primary(ns.Text.resume, ns.Expedition.Resume)
 		else
 			menu:Primary(ns.Text.pause, ns.Expedition.Pause)
+		end
+		local current = ns.Expedition.CurrentArea()
+		if current then
+			menu:Action(ns.Text.skip, function()
+				ns.Expedition.Skip(current)
+			end)
+		end
+		local areas = ns.Expedition.AreasSetAside()
+		if #areas > 0 then
+			listSetAside(menu:Submenu(ns.Text.bringBack), areas)
 		end
 		menu:End(ns.Text.stop, ns.Expedition.Stop)
 	end
@@ -59,6 +79,7 @@ function Tracker.IsSupported()
 		and type(shared.Create) == "function"
 		and type(shared.UpdateText) == "function"
 		and type(host.HandleBlockHeaderClick) == "function"
+		and type(core.ContextMenu) == "function"
 end
 
 -- Needs a supported ForeverCore.
@@ -68,6 +89,26 @@ function Tracker.Create()
 		header = ns.Text.expedition,
 		contract = { menu = fillMenu },
 	})
+end
+
+local menuOwner
+
+-- Offers the areas set aside without the section, which is only there during an expedition. False when there are none.
+function Tracker.OpenBringBack()
+	local areas = ns.Expedition.AreasSetAside()
+	if #areas == 0 then
+		return false
+	end
+	if not menuOwner then
+		menuOwner = CreateFrame("Frame", nil, UIParent)
+		menuOwner:SetSize(1, 1)
+		menuOwner:SetPoint("CENTER")
+	end
+	ForeverCore.ContextMenu(menuOwner, function(_, menu)
+		menu:CreateTitle(ns.Text.bringBack)
+		listSetAside(menu, areas)
+	end)
+	return true
 end
 
 function Tracker.Refresh()

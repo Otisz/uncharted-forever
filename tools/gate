@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Formatting, lint and every test, in parallel: tools/gate
 # The simulator comes from a ForeverCore checkout ($FOREVER_CORE, else ../forever-core); the client files it runs on
-# are downloaded once into tools/.cache. The contract scenario runs the Shortest Path Forever checkout
+# are downloaded once into tools/.cache. Some scenarios run the Shortest Path Forever checkout
 # ($SHORTEST_PATH_FOREVER, else ../shortest-path-forever).
 set -uo pipefail
 cd "$(dirname "$0")/.."

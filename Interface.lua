@@ -16,7 +16,13 @@ ns.Expedition.OnNews(say)
 
 SLASH_UNCHARTEDFOREVER1 = "/uncharted"
 SlashCmdList.UNCHARTEDFOREVER = toggle
-UnchartedForever_OnAddonCompartmentClick = toggle
+UnchartedForever_OnAddonCompartmentClick = function(_, button)
+	if button ~= "RightButton" or ns.Expedition.Problem() then
+		toggle()
+	elseif not ns.Tracker.OpenBringBack() then
+		say("noneSetAside")
+	end
+end
 
 local login = CreateFrame("Frame")
 login:RegisterEvent("PLAYER_LOGIN")
@@ -30,4 +36,4 @@ login:SetScript("OnEvent", function()
 	ns.Expedition.OnChange(ns.Tracker.Refresh)
 end)
 
-ns.Discovery.OnExploration(ns.Expedition.DropDiscovered)
+ns.Discovery.OnExploration(ns.Expedition.UpdateTour)

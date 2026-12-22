@@ -1,6 +1,7 @@
 -- Hand corrections, applied over the generated Data/Areas.lua. Regenerating never touches this file.
 -- ns.Corrections[uiMapID]["offsetX:offsetY:width:height"] replaces the fields it names:
---   stops = { { x, y }, ... } better spots, main stop first
+--   stops = { { x, y, height }, ... } better spots, main stop first; without a height, a spot cut off from the rest of
+--     its continent isn't noticed
 --   unusable = "why" an exception: the area has no usable stop
 local _, ns = ...
 

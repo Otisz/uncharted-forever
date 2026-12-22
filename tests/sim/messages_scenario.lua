@@ -49,7 +49,8 @@ scenario("without Shortest Path the player is told what to install", function(si
 	expectRefusal(sim, "Install Shortest Path Forever")
 end)
 
-local FUNCTIONS = { "NavigateRoute", "Cancel", "Ended", "Guidance", "EstimateWalks", "Journey", "Subscribe" }
+local FUNCTIONS =
+	{ "NavigateRoute", "Cancel", "Ended", "Guidance", "EstimateWalks", "PlanRoute", "Journey", "Subscribe" }
 for _, name in ipairs({ "API", unpack(FUNCTIONS) }) do
 	scenario("a Shortest Path without " .. name .. " is called outdated", WITH_SHORTEST_PATH, function(sim)
 		Client.setUp(sim)

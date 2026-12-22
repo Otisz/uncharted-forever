@@ -8,6 +8,15 @@ Client.addons = {
 	{ "tests/sim/stubs/ShortestPathForever", "ShortestPathForever" },
 }
 
+-- With the real Shortest Path Forever, to catch a stand-in that has drifted from it.
+Client.realAddons = {
+	Client.addons[1],
+	{ os.getenv("SHORTEST_PATH_FOREVER") or "../shortest-path-forever", "ShortestPathForever" },
+}
+
+Client.SEARING_GORGE_IN_THE_WORLD =
+	{ map = Client.SEARING_GORGE, instance = 0, north = -6100, south = -7587, west = -323, east = -2554 }
+
 -- `explored` is a live list of the zone's explored overlays, for scenarios to add to.
 function Client.setUp(sim)
 	local explored = {}
@@ -49,13 +58,20 @@ end
 
 -- Options for a scenario whose addon has one zone in place of the generated data, Searing Gorge's map made 1000 yards
 -- wide and high. stops: { x, y } each, whose areas are named "Gebiet 1" and on. walks[n][m]: yards from stop n to m,
--- false for no way on foot; without it no distances are known.
+-- false for no way on foot; without it no distances are known. A stop's `faction` makes its area
+-- that faction's capital.
 function Client.scripted(stops, walks)
 	local areas, keys = {}, {}
 	for i, stop in ipairs(stops) do
 		local key = ("%d:0:9:9"):format(i * 10)
 		keys[i] = ("%q"):format(key)
-		areas[i] = ("[%q] = { ids = { %d }, stops = { { %g, %g } } }"):format(key, i, stop[1], stop[2])
+		areas[i] = ("[%q] = { ids = { %d }, faction = %s, stops = { { %g, %g, 50 } } }"):format(
+			key,
+			i,
+			stop.faction and ("%q"):format(stop.faction) or "nil",
+			stop[1],
+			stop[2]
+		)
 	end
 	local rows = {}
 	for i, row in ipairs(walks or {}) do
@@ -152,8 +168,13 @@ function Client.openMenu(sim, frame, script)
 	sim:input(function()
 		sim.widgets.dispatch(frame, script or "OnMouseUp", "RightButton")
 	end)
+	return Client.menuRows(sim.G.ForeverCoreContextMenu)
+end
+
+-- An open menu's rows by their text.
+function Client.menuRows(menu)
 	local rows = {}
-	for _, row in ipairs(sim.G.ForeverCoreContextMenu.rows) do
+	for _, row in ipairs(menu.rows) do
 		if row:IsShown() and row:GetText() then
 			rows[row:GetText()] = row
 		end
@@ -161,8 +182,55 @@ function Client.openMenu(sim, frame, script)
 	return rows
 end
 
+-- The rows under "Bring back an area" in the section's menu, by their text, or nil when the menu leaves it out.
+function Client.openBringBack(sim)
+	local row = Client.openMenu(sim)["Bring back an area"]
+	if row then
+		sim:click(row)
+		return Client.menuRows(sim.G.ForeverCoreContextMenu2)
+	end
+end
+
 function Client.choose(sim, text)
 	sim:click(assert(Client.openMenu(sim)[text], "the menu offers " .. text))
+end
+
+-- Places the client in the world for the real Shortest Path Forever, which measures there and not on the map, and
+-- lets it unpack its walking maps. zone: { map, instance, north, south, west, east }, the edges in yards. Gives a
+-- function that stands the player at a place on the zone's map.
+function Client.enterWorld(sim, zone)
+	local function world(x, y)
+		return zone.north + (zone.south - zone.north) * y, zone.west + (zone.east - zone.west) * x
+	end
+	sim.impl["C_Map.GetWorldPosFromMapPos"] = function(_, position)
+		return zone.instance, sim.G.CreateVector2D(world(position:GetXY()))
+	end
+	sim.impl["C_Map.GetMapPosFromWorldPos"] = function(_, position)
+		local north, west = position:GetXY()
+		local x, y = (west - zone.west) / (zone.east - zone.west), (north - zone.north) / (zone.south - zone.north)
+		return zone.map, sim.G.CreateVector2D(x, y)
+	end
+	-- The simulator lacks the client's own.
+	local encoding = dofile(Client.realAddons[2][1] .. "/tools/nav_encoding.lua")
+	sim.impl["C_EncodingUtil.DecodeBase64"] = encoding.DecodeBase64
+	sim.impl["C_EncodingUtil.DecompressString"] = encoding.DecompressString
+	return function(x, y)
+		local player = sim.world.player
+		player.map, player.x, player.y, player.instance = zone.map, x, y, zone.instance
+		player.worldY, player.worldX = world(x, y) -- the simulator's names for UnitPosition's first and second answer
+	end
+end
+
+-- Waits for the real Shortest Path Forever to guide the player along a tour.
+function Client.awaitJourney(sim)
+	for _ = 1, 3000 do
+		sim:advance(1 / 60)
+		local journey = sim.G.ShortestPathForever.API.Journey()
+		if journey and journey.owner == "UnchartedForever" then
+			return journey
+		end
+	end
+	error("no journey: " .. tostring(sim.chat[#sim.chat]))
 end
 
 -- Another addon sends the player on a journey of its own.

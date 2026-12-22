@@ -4,13 +4,15 @@ local addonName, ns = ...
 local Expedition = {}
 ns.Expedition = Expedition
 
-local REQUIRED_FUNCTIONS = { "NavigateRoute", "Cancel", "Ended", "Guidance", "EstimateWalks", "Journey", "Subscribe" }
+local REQUIRED_FUNCTIONS =
+	{ "NavigateRoute", "Cancel", "Ended", "Guidance", "EstimateWalks", "PlanRoute", "Journey", "Subscribe" }
 local FRAME_MS = 2 -- of planning in a frame, leaving room under 3 ms for the step that crosses it
 
 -- nil while idle, else { zone, paused, plan, tour, unsent }. zone is absent until the player is outside an instance.
 -- plan is the tour being planned: { job, cancel, journey, loading, lost }. job is the coroutine, absent until it can
--- begin; cancel ends its last walking search; journey.key names the journey under way when the player asked; loading
+-- begin; cancel ends its last search; journey.key names the journey under way when the player asked; loading
 -- and lost say what it waits for. tour is the latest one for Shortest Path, unsent while it can't take it.
+-- Both are there while an area brought back is given its place.
 local expedition
 local tell, changed = function() end, function() end
 
@@ -107,25 +109,42 @@ local function send()
 	return api().NavigateRoute(addonName, stops) == true
 end
 
--- The areas of a tour that are still undiscovered, in its order, and whether the zone is charted.
-local function remaining(zoneID, areas)
-	local undiscovered, left = {}, {}
+-- A zone's undiscovered areas that aren't set aside, and whether the zone is charted.
+local function areasToTour(zoneID)
 	local found, charted = ns.Discovery.Undiscovered(zoneID)
+	local areas = {}
 	for _, area in ipairs(found) do
-		undiscovered[area.key] = true
+		if not ns.SetAside.Reason(zoneID, area.key) then
+			areas[#areas + 1] = area
+		end
+	end
+	return areas, charted
+end
+
+-- The areas of a tour that still belong in it, in its order, and whether the zone is charted.
+local function remaining(zoneID, areas)
+	local belongs, left = {}, {}
+	local found, charted = areasToTour(zoneID)
+	for _, area in ipairs(found) do
+		belongs[area.key] = true
 	end
 	for _, area in ipairs(areas) do
-		if undiscovered[area.key] then
+		if belongs[area.key] then
 			left[#left + 1] = area
 		end
 	end
 	return left, charted
 end
 
+-- Why a zone that isn't charted has no area to tour, as a key of ns.Text.
+local function nothingToTour(zoneID)
+	return #ns.Discovery.Undiscovered(zoneID) > 0 and "allSetAside" or "nothing"
+end
+
 local function finish(charted)
 	local zoneID = expedition.zone
 	Expedition.Stop()
-	tell(charted and "charted" or "nothing", C_Map.GetMapInfo(zoneID).name)
+	tell(charted and "charted" or nothingToTour(zoneID), C_Map.GetMapInfo(zoneID).name)
 end
 
 -- The player's place in fractions of a zone's map, beyond 0 to 1 when they are outside it, or nil without a place.
@@ -158,8 +177,8 @@ local function adoptZone()
 	if not here then
 		return "noPlace"
 	end
-	if not zoneID or #ns.Discovery.Undiscovered(zoneID) == 0 then
-		return "nothing", C_Map.GetMapInfo(zoneID or here).name
+	if not zoneID or #areasToTour(zoneID) == 0 then
+		return zoneID and nothingToTour(zoneID) or "nothing", C_Map.GetMapInfo(zoneID or here).name
 	end
 	if not positionIn(zoneID) then
 		return "noPlace"
@@ -191,18 +210,25 @@ local function currentJourney(plan)
 	return key
 end
 
--- The yards Shortest Path walks from the player to an area's stop, or false. Runs in the plan's coroutine.
-local function measure(plan, start, area)
-	local from, yards = "player", nil
-	local function answer(costs)
-		yards = costs[1]
+local deadline
+local function yieldWhenLate()
+	if debugprofilestop() > deadline then
+		coroutine.yield()
 	end
-	while yards == nil do
-		local targets = { { map = expedition.zone, x = area.x, y = area.y } }
-		local cancel, refusal = api().EstimateWalks(addonName, from, targets, answer)
+end
+
+-- What Shortest Path answers about the way from the player: request(from, answer) puts the question. A refusal answers
+-- nil. Runs in the plan's coroutine.
+local function ask(plan, start, request)
+	local from, answered, result, failure = "player", false, nil, nil
+	local function answer(...)
+		answered, result, failure = true, ...
+	end
+	while not answered do
+		local cancel, refusal = request(from, answer)
 		plan.cancel = cancel
 		if cancel then
-			while yards == nil do
+			while not answered do
 				coroutine.yield()
 			end
 		elseif refusal == "floor" and from == "player" then
@@ -210,10 +236,73 @@ local function measure(plan, start, area)
 		elseif refusal == "loading" then
 			waitToLoad(plan)
 		else
-			return false
+			return nil
 		end
 	end
-	return yards
+	return result, failure
+end
+
+-- The yards Shortest Path walks from the player to an area's stop, or false. Runs in the plan's coroutine.
+local function measure(plan, start, area)
+	local costs = ask(plan, start, function(from, answer)
+		return api().EstimateWalks(addonName, from, { { map = expedition.zone, x = area.x, y = area.y } }, answer)
+	end)
+	return costs and costs[1] or false
+end
+
+-- False only when Shortest Path knows no way there by any transport. Without the height it would take the straight line
+-- for a walk. Runs in the plan's coroutine.
+local function hasRoute(plan, start, area)
+	local _, failure = ask(plan, start, function(from, answer)
+		return api().PlanRoute(addonName, from, { map = expedition.zone, x = area.x, y = area.y, z = area.z }, answer)
+	end)
+	return failure ~= "unreachable"
+end
+
+-- Sets aside the areas that can't be reached, and answers whether there were any. When none can be, the trouble is
+-- where the player stands, as on a roof, and no area is set aside. reachable[key] is what is known of an area so far.
+-- Runs in the plan's coroutine.
+local function setAsideUnreachable(plan, start, areas, reachable)
+	local walk = ns.Planner.Walk(ns.Walks[expedition.zone])
+	local function isReachable(area)
+		for _, other in ipairs(areas) do
+			local known = reachable[other.key]
+			if known ~= nil and (other == area or known and walk(other, area) or not known and walk(area, other)) then
+				return known
+			end
+		end
+		return hasRoute(plan, start, area)
+	end
+	local unreachable = {}
+	for _, area in ipairs(areas) do
+		reachable[area.key] = isReachable(area)
+		if not reachable[area.key] then
+			unreachable[#unreachable + 1] = area
+		end
+	end
+	if #unreachable == #areas then
+		return false
+	end
+	for _, area in ipairs(unreachable) do
+		ns.SetAside.Put(expedition.zone, area.key, "unreachable")
+	end
+	return #unreachable > 0
+end
+
+-- The order of the tour through the areas that can be reached. Runs in the plan's coroutine.
+local function planTour(plan, start, areas)
+	local zoneID, reachable = expedition.zone, {}
+	while true do
+		local order = ns.Planner.Order(start, areas, ns.Zones[zoneID].size, ns.Walks[zoneID], function(area)
+			local yards = measure(plan, start, area)
+			reachable[area.key] = yards and true or nil
+			return yards
+		end, yieldWhenLate)
+		if not setAsideUnreachable(plan, start, order, reachable) then
+			return order
+		end
+		areas = areasToTour(zoneID)
+	end
 end
 
 local function interrupt(plan)
@@ -258,13 +347,6 @@ function Expedition.OnChange(callback)
 	end)
 end
 
-local deadline
-local function yieldWhenLate()
-	if debugprofilestop() > deadline then
-		coroutine.yield()
-	end
-end
-
 -- False when the plan can't begin, which may have ended the expedition.
 local function begin(plan)
 	if not plan.journey then
@@ -289,15 +371,13 @@ local function begin(plan)
 	if not start then
 		return false
 	end
-	local areas, charted = ns.Discovery.Undiscovered(zoneID)
+	local areas, charted = areasToTour(zoneID)
 	if #areas == 0 then
 		finish(charted)
 		return false
 	end
 	plan.job = coroutine.create(function()
-		local order = ns.Planner.Order(start, areas, ns.Zones[zoneID].size, ns.Walks[zoneID], function(area)
-			return measure(plan, start, area)
-		end, yieldWhenLate)
+		local order = planTour(plan, start, areas)
 		local journey = currentJourney(plan)
 		return order, journey ~= nil and journey ~= plan.journey.key
 	end)
@@ -314,6 +394,7 @@ local function guide(order)
 	expedition.tour = left
 	if not send() then
 		pause()
+		api().Cancel(addonName) -- the tour from before an area was brought back may still be guiding
 		tell(journeysOff() and "journeysOff" or "refused")
 	end
 end
@@ -424,25 +505,74 @@ function Expedition.Resume()
 	startPlanning()
 end
 
--- Drops the areas discovered since the tour was planned. When none are left the expedition ends.
-function Expedition.DropDiscovered()
+-- Drops the areas discovered or set aside since the tour was planned. When none are left the expedition ends.
+function Expedition.UpdateTour()
 	if not expedition then
 		return
 	end
 	noticeLoss()
 	changed()
-	-- A plan still being made looks at what is left when it is done.
-	if expedition.plan or not expedition.zone then
+	local tour, planning = expedition.tour, expedition.plan ~= nil
+	if not expedition.zone or planning and not tour then
 		return
 	end
-	local tour = expedition.tour
-	local left, charted = remaining(expedition.zone, tour or ns.Discovery.Undiscovered(expedition.zone))
+	local left, charted = remaining(expedition.zone, tour or areasToTour(expedition.zone))
 	if #left == 0 then
-		finish(charted)
+		-- A plan being made looks at what is left when it is done.
+		if not planning then
+			finish(charted)
+		end
 	elseif tour and #left < #tour then
 		expedition.tour = left
 		expedition.unsent = not send() or nil
-		frame:SetShown(expedition.unsent == true)
+		frame:SetShown(planning or expedition.unsent == true)
+	end
+end
+
+-- The key of the area the player is being guided to, or nil.
+function Expedition.CurrentArea()
+	local tour = expedition and expedition.tour
+	return tour and tour[1].key or nil
+end
+
+-- Does nothing once guidance has moved on from the area, as it can while a menu is open.
+function Expedition.Skip(areaKey)
+	if areaKey and areaKey == Expedition.CurrentArea() then
+		ns.SetAside.Put(expedition.zone, areaKey, "skipped")
+		Expedition.UpdateTour()
+	end
+end
+
+-- The areas set aside in the expedition's zone, or without one in the zone the player stands in, by name:
+-- { zone, key, name, reason } each, where reason is a key of ns.Text.
+function Expedition.AreasSetAside()
+	local zoneID = expedition and expedition.zone or currentZone()
+	local areas = {}
+	for _, area in ipairs(zoneID and ns.Discovery.Undiscovered(zoneID) or {}) do
+		local reason = ns.SetAside.Reason(zoneID, area.key)
+		if reason then
+			areas[#areas + 1] = { zone = zoneID, key = area.key, name = area.name, reason = reason }
+		end
+	end
+	table.sort(areas, function(a, b)
+		return a.name < b.name
+	end)
+	return areas
+end
+
+-- Takes one of AreasSetAside. The tour is planned again to place it, while the player is guided along the old one.
+function Expedition.BringBack(area)
+	ns.SetAside.BringBack(area.zone, area.key)
+	if not expedition or expedition.paused or expedition.zone ~= area.zone then
+		return
+	end
+	noticeLoss()
+	if expedition.paused then
+		changed()
+	elseif expedition.plan then
+		interrupt(expedition.plan)
+	else
+		startPlanning()
 	end
 end
 

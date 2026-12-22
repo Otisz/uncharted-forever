@@ -4,6 +4,8 @@
 -- `walk(target)` answers a walking search from the player in yards; without it, or with false, there is no way on foot.
 -- `measured` lists the searches started as { from, target }, `searching` is the one under way, and `refuseWalk(from)`
 -- may give a reason to refuse one. `loading` is true while the addon is still building its data.
+-- `noRoute(target)` is true where no transport leads either, which only a target with a height shows;
+-- `planned` lists the routes asked for as { from, target }.
 -- `sent` counts the routes accepted. While the player is dead, `Journey` answers with the run to their corpse.
 ShortestPathStandIn = ShortestPathStandIn or {}
 local state = ShortestPathStandIn
@@ -12,7 +14,7 @@ local API = { version = 2, minor = 18 }
 ShortestPathForever = { API = API }
 
 local ended = {}
-state.measured, state.sent = {}, 0
+state.measured, state.planned, state.sent = {}, {}, 0
 
 local subscribers = {}
 
@@ -97,6 +99,39 @@ function API.EstimateWalks(owner, from, targets, callback)
 	return function()
 		if state.searching == search then
 			state.searching = nil
+		end
+	end
+end
+
+-- Refuses and pauses as EstimateWalks does.
+function API.PlanRoute(owner, from, target, callback)
+	assert(type(owner) == "string" and type(callback) == "function", "an owner and a callback are needed")
+	local refusal = state.loading and "loading"
+		or InCombatLockdown() and "combat"
+		or state.refuseWalk and state.refuseWalk(from)
+	if refusal then
+		return nil, refusal
+	end
+	local route = { from = from, target = target }
+	state.planned[#state.planned + 1], state.planning = route, route
+	local function answer()
+		if state.planning ~= route then
+			return
+		elseif InCombatLockdown() then
+			C_Timer.After(0.05, answer)
+			return
+		end
+		state.planning = nil
+		if target.z and state.noRoute and state.noRoute(target) then
+			callback(nil, "unreachable")
+		else
+			callback({ seconds = 60, legs = {} })
+		end
+	end
+	C_Timer.After(0.05, answer)
+	return function()
+		if state.planning == route then
+			state.planning = nil
 		end
 	end
 end

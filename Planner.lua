@@ -12,19 +12,27 @@ local function straight(a, b, size)
 	return math.sqrt(((a.x - b.x) * size[1]) ^ 2 + ((a.y - b.y) * size[2]) ^ 2)
 end
 
--- yards[i][j] from stop i to stop j, straight where no walk is known.
-local function distances(stops, size, walks, pause)
+-- A function that answers the yards on foot from one stop to another by a zone's ns.Walks, false or nil without a walk.
+function Planner.Walk(walks)
 	local row = {}
 	for i, key in ipairs(walks and walks.areas or {}) do
 		row[key] = i
 	end
+	return function(a, b)
+		local from, to = row[a.key], row[b.key]
+		return from and to and walks[from][to]
+	end
+end
+
+-- yards[i][j] from stop i to stop j, straight where no walk is known.
+local function distances(stops, size, walks, pause)
+	local walk = Planner.Walk(walks)
 	local yards = {}
 	for i, a in ipairs(stops) do
 		pause()
 		yards[i] = {}
 		for j, b in ipairs(stops) do
-			local from, to = row[a.key], row[b.key]
-			yards[i][j] = from and to and walks[from][to] or straight(a, b, size)
+			yards[i][j] = walk(a, b) or straight(a, b, size)
 		end
 	end
 	return yards
