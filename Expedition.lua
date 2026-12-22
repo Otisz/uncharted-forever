@@ -224,12 +224,10 @@ local function send()
 	return sent
 end
 
--- Gives the expedition the zone the player stands in, while it has areas to tour.
-local function adoptZone()
-	local zoneID = currentZone()
-	if zoneID and #ns.SetAside.Tourable(zoneID) > 0 then
-		expedition.zone = zoneID
-	end
+-- The zone the player stands in, or nil while it has no areas to tour. A dungeon's map can lie inside a zone's.
+local function tourableZone()
+	local zoneID = not IsInInstance() and currentZone()
+	return zoneID and #ns.SetAside.Tourable(zoneID) > 0 and zoneID or nil
 end
 
 -- What tells the journey under way from another, or nil without one. The second answer is true while it can't be told.
@@ -514,7 +512,7 @@ local function begin(plan)
 		return false
 	end
 	if not expedition.zone then
-		adoptZone()
+		expedition.zone = tourableZone()
 	elseif expedition.zone == currentZone() then
 		expedition.entry = nil
 	end
@@ -621,10 +619,7 @@ function Expedition.Start()
 	if not IsInInstance() and not playerPlace() then
 		return tell("noPlace")
 	end
-	expedition = { tried = {} }
-	if not IsInInstance() then
-		adoptZone()
-	end
+	expedition = { zone = tourableZone(), tried = {} }
 	startPlanning()
 	-- The tracker column lays nothing out in combat, so the section can't say this.
 	if InCombatLockdown() then
@@ -649,6 +644,29 @@ function Expedition.Resume()
 		return tell("journeysOff")
 	end
 	startPlanning()
+end
+
+-- The zone the player could switch the expedition to by ChartInstead, or nil.
+function Expedition.OtherZone()
+	local zoneID = expedition and tourableZone()
+	return zoneID and zoneID ~= expedition.zone and zoneID or nil
+end
+
+-- Does nothing once the player has left the zone, as they can while a menu is open.
+function Expedition.ChartInstead(zoneID)
+	if not zoneID or zoneID ~= Expedition.OtherZone() then
+		return
+	end
+	if journeysOff() then
+		return tell("journeysOff")
+	end
+	dropTour()
+	expedition = { zone = zoneID, tried = {} }
+	api().Cancel(addonName)
+	startPlanning()
+	if InCombatLockdown() then -- as when starting
+		tell("switchesAfterCombat")
+	end
 end
 
 -- Drops the areas discovered or set aside since the tour was planned. When none are left the expedition moves on.

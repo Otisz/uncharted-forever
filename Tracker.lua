@@ -62,6 +62,12 @@ local function fillMenu(_, menu)
 				ns.Expedition.Skip(current)
 			end)
 		end
+		local other = ns.Expedition.OtherZone()
+		if other then
+			menu:Action(ns.Text.chartInstead, function()
+				ns.Expedition.ChartInstead(other)
+			end)
+		end
 		local areas = ns.Expedition.AreasSetAside()
 		if #areas > 0 then
 			listSetAside(menu:Submenu(ns.Text.bringBack), areas)
