@@ -27,3 +27,10 @@ login:SetScript("OnEvent", function()
 		say(problem)
 	end
 end)
+
+ns.Discovery.OnExploration(function()
+	local news, zone = ns.Expedition.DropDiscovered()
+	if news then
+		say(news, zone)
+	end
+end)

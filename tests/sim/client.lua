@@ -31,6 +31,27 @@ function Client.titles(sim)
 	return titles
 end
 
+function Client.expectTitles(sim, expected)
+	local got = table.concat(Client.titles(sim), ", ")
+	assert(got == expected, ("stops sent: %s; expected: %s"):format(got, expected))
+end
+
+-- The client reports one more explored overlay, as { offsetX, offsetY, textureWidth, textureHeight }.
+function Client.discover(sim, explored, area)
+	explored[#explored + 1] = Client.overlay(unpack(area))
+	sim:event("MAP_EXPLORATION_UPDATED")
+end
+
+-- Another addon sends the player on a journey of its own.
+function Client.takeOver(sim)
+	sim:runAs(
+		"OtherAddon",
+		[[
+		ShortestPathForever.API.NavigateRoute("OtherAddon", { { map = 1427, x = 0.5, y = 0.5, title = "Theirs" } })
+	]]
+	)
+end
+
 -- Names a file's scenarios after it, so that tools/gate can run each file without the runner's own exercise.
 function Client.group(name, scenario)
 	return function(title, ...)

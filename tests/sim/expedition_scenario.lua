@@ -4,16 +4,11 @@ local Client = dofile("tests/sim/client.lua")
 scenario = Client.group("expedition", scenario)
 local WITH_SHORTEST_PATH = { addons = Client.addons }
 
-local function expectTitles(sim, expected)
-	local got = table.concat(Client.titles(sim), ", ")
-	assert(got == expected, ("stops sent: %s; expected: %s"):format(got, expected))
-end
-
 scenario("starting sends one held stop per undiscovered area, nearest next", WITH_SHORTEST_PATH, function(sim)
 	Client.setUp(sim)
 	sim:login()
 	sim:slash("/uncharted")
-	expectTitles(sim, "Gebiet 1442, Gebiet 246, Gebiet 1444, Gebiet 1958, Gebiet 247, Gebiet 1959, Gebiet 1957")
+	Client.expectTitles(sim, "Gebiet 1442, Gebiet 246, Gebiet 1444, Gebiet 1958, Gebiet 247, Gebiet 1959, Gebiet 1957")
 	local route = sim.G.ShortestPathStandIn.route
 	assert(route.owner == "UnchartedForever", route.owner)
 	for _, stop in ipairs(route.stops) do
@@ -28,7 +23,7 @@ scenario("areas this character discovered are left out, even a pixel or two off"
 	explored[3] = Client.overlay(548, 407, 320, 256) -- Tanner Camp, off by 3, so another overlay
 	sim:login()
 	sim:slash("/uncharted")
-	expectTitles(sim, "Gebiet 1444, Gebiet 1958, Gebiet 247, Gebiet 1959, Gebiet 1957")
+	Client.expectTitles(sim, "Gebiet 1444, Gebiet 1958, Gebiet 247, Gebiet 1959, Gebiet 1957")
 end)
 
 scenario("the same command stops the expedition", WITH_SHORTEST_PATH, function(sim)
@@ -54,14 +49,9 @@ scenario("stopping leaves another addon's journey alone", WITH_SHORTEST_PATH, fu
 	Client.setUp(sim)
 	sim:login()
 	sim:slash("/uncharted")
-	sim:runAs(
-		"OtherAddon",
-		[[
-		ShortestPathForever.API.NavigateRoute("OtherAddon", { { map = 1427, x = 0.5, y = 0.5, title = "Theirs" } })
-	]]
-	)
+	Client.takeOver(sim)
 	sim:slash("/uncharted")
-	expectTitles(sim, "Theirs")
+	Client.expectTitles(sim, "Theirs")
 end)
 
 scenario("nothing starts until the player asks", WITH_SHORTEST_PATH, function(sim)

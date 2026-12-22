@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # Formatting, lint and every test, in parallel: tools/gate
 # The simulator comes from a ForeverCore checkout ($FOREVER_CORE, else ../forever-core); the client files it runs on
-# are downloaded once into tools/.cache.
+# are downloaded once into tools/.cache. The contract scenario runs the Shortest Path Forever checkout
+# ($SHORTEST_PATH_FOREVER, else ../shortest-path-forever).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 sim="${FOREVER_CORE:-../forever-core}/.agents/skills/wow-forever-addon/tooling/forever_sim"
 if [[ ! -f "$sim/run.lua" ]]; then
 	echo "No ForeverCore checkout at ${FOREVER_CORE:-../forever-core}; set FOREVER_CORE to one" >&2
+	exit 1
+fi
+if [[ ! -f "${SHORTEST_PATH_FOREVER:-../shortest-path-forever}/ShortestPathForever.toc" ]]; then
+	echo "No Shortest Path Forever checkout at ${SHORTEST_PATH_FOREVER:-../shortest-path-forever};" \
+		"set SHORTEST_PATH_FOREVER to one" >&2
 	exit 1
 fi
 if [[ ! -d "${FOREVER_SIM_CACHE:-tools/.cache/forever_sim}/data" ]]; then

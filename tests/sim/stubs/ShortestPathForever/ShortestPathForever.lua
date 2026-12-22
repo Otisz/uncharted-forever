@@ -16,6 +16,10 @@ local function finish(reason)
 	end
 end
 
+function state.Clear()
+	finish("cleared")
+end
+
 function state.TurnJourneysOff()
 	state.journeysOff = true
 	finish("cleared")

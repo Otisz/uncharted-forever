@@ -16,16 +16,29 @@ local function isExplored(key, explored)
 	return false
 end
 
--- The areas of a zone the current character has not discovered, as { name, x, y } at their main stop.
--- An area with no usable stop is left out: there is nowhere to guide the player to.
+-- The areas of a zone the current character has not discovered, as { key, name, x, y } at their main stop.
+-- An area with no usable stop is left out, as there is nowhere to guide the player to, but keeps the second answer,
+-- whether the zone is charted, false.
 function Discovery.Undiscovered(zoneID)
 	local explored = C_MapExplorationInfo.GetExploredMapTextures(zoneID) or {}
-	local found = {}
+	local found, charted = {}, true
 	for key, area in pairs(ns.Zones[zoneID].areas) do
 		local stop = area.stops[1]
-		if stop and not isExplored(key, explored) then
-			found[#found + 1] = { name = C_Map.GetAreaInfo(area.ids[1]), x = stop[1], y = stop[2] }
+		if not isExplored(key, explored) then
+			charted = false
+			if stop then
+				found[#found + 1] = { key = key, name = C_Map.GetAreaInfo(area.ids[1]), x = stop[1], y = stop[2] }
+			end
 		end
 	end
-	return found
+	return found, charted
+end
+
+-- Calls back whenever the client says the character's map changed, which may be without a new discovery.
+function Discovery.OnExploration(callback)
+	local frame = CreateFrame("Frame")
+	frame:RegisterEvent("MAP_EXPLORATION_UPDATED")
+	frame:SetScript("OnEvent", function()
+		callback()
+	end)
 end
