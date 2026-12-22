@@ -111,14 +111,14 @@ scenario("spots tried in vain are not tried again after a pause", Client.scripte
 	expectSpot(sim, "Gebiet 1", 0.3, 0.6)
 end)
 
-scenario("the last area's spots all failing ends the tour", Client.scripted({ { 0.3, 0.5 } }), function(sim)
+scenario("the last area's spots all failing ends the expedition", Client.scripted({ { 0.3, 0.5 } }), function(sim)
 	startGuided(sim)
 	standAt(sim, 0.3, 0.5)
 	sim:advance(7)
 	assert(not sim.G.ShortestPathStandIn.route, "the journey ends")
-	assert(#sim.chat == 2, "the area is named, then the zone")
+	assert(#sim.chat == 2, "the area is named, then what remains")
 	assert(sim.chat[1]:find("Gebiet 1", 1, true), sim.chat[1])
-	assert(sim.chat[2]:find("in Sengende Schlucht are set aside", 1, true), sim.chat[2])
+	assert(sim.chat[2]:find("1 set aside", 1, true), sim.chat[2])
 end)
 
 scenario("time at a spot in combat or dead does not count", Client.scripted(TWO_AREAS), function(sim)

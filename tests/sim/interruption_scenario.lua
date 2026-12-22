@@ -64,7 +64,7 @@ scenario("discovering the last area while planning ends the expedition", Client.
 	end
 	sim:advance(2)
 	assert(not sim.G.ShortestPathStandIn.route, "no journey starts")
-	assert(#sim.chat == 1 and sim.chat[1]:find("is charted", 1, true), "one line says why")
+	assert(#sim.chat == 1 and sim.chat[1]:find("no areas left", 1, true), "one line says why")
 end)
 
 scenario("turning Journeys off while planning is explained", WITH_SHORTEST_PATH, function(sim)

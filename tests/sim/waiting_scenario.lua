@@ -142,16 +142,19 @@ scenario("starting in a dungeon waits until the player leaves", WITH_SHORTEST_PA
 	assert(#sim.chat == 0, "nothing needs saying")
 end)
 
-scenario("leaving the dungeon where nothing is left to discover ends it", WITH_SHORTEST_PATH, function(sim)
-	setUp(sim)
-	enterDungeon(sim)
-	sim:slash("/uncharted")
-	sim.world.maps[1453] = { name = "Sturmwind", parent = 1415, mapType = 3 }
-	leaveDungeon(sim, 1453)
-	sim:advance(1)
-	assert(#sim.chat == 1 and sim.chat[1]:find("to guide you to in Sturmwind", 1, true), "one line says why")
-	Client.expectTracker(sim, nil, "ended")
-end)
+scenario(
+	"leaving the dungeon where nothing is left to discover leads to the next zone",
+	WITH_SHORTEST_PATH,
+	function(sim)
+		setUp(sim)
+		enterDungeon(sim)
+		sim:slash("/uncharted")
+		sim.world.maps[1453] = { name = "Sturmwind", parent = 1415, mapType = 3 }
+		leaveDungeon(sim, 1453)
+		Client.awaitRoute(sim)
+		assert(#sim.chat == 1 and sim.chat[1]:find("Next zone: ", 1, true), "one line names it")
+	end
+)
 
 scenario("an expedition waiting in a dungeon can be paused and stopped", WITH_SHORTEST_PATH, function(sim)
 	setUp(sim)

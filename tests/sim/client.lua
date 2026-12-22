@@ -17,11 +17,24 @@ Client.realAddons = {
 Client.SEARING_GORGE_IN_THE_WORLD =
 	{ map = Client.SEARING_GORGE, instance = 0, north = -6100, south = -7587, west = -323, east = -2554 }
 
+-- Every zone of the generated data is on the client's maps, named "Zone 1427" and on, with nothing discovered.
+local zoneNames = {}
+do
+	local generated = {}
+	assert(loadfile("Data/Areas.lua"))("UnchartedForever", generated)
+	for id in pairs(generated.Zones) do
+		zoneNames[id] = "Zone " .. id
+	end
+end
+
 -- `explored` is a live list of the zone's explored overlays, for scenarios to add to.
 function Client.setUp(sim)
 	local explored = {}
 	local player = sim.world.player
 	player.map, player.x, player.y = Client.SEARING_GORGE, 0.38, 0.30
+	for id, name in pairs(zoneNames) do
+		sim.world.maps[id] = { name = name, parent = 947, mapType = 3 }
+	end
 	sim.world.maps[1415] = { name = "Östliche Königreiche", mapType = 2 }
 	sim.world.maps[Client.SEARING_GORGE] = { name = "Sengende Schlucht", parent = 1415, mapType = 3 }
 	sim.impl["C_MapExplorationInfo.GetExploredMapTextures"] = function(map)
@@ -33,15 +46,20 @@ function Client.setUp(sim)
 	return explored
 end
 
-function Client.start(sim)
-	sim:slash("/uncharted")
-	for _ = 1, 100 do
+-- Waits for a tour. Choosing among every zone of the generated data takes over a hundred frames.
+function Client.awaitRoute(sim)
+	for _ = 1, 300 do
 		if sim.G.ShortestPathStandIn.route then
-			return
+			return sim.G.ShortestPathStandIn.route
 		end
 		sim:advance(0.1)
 	end
 	error("no route was sent")
+end
+
+function Client.start(sim)
+	sim:slash("/uncharted")
+	Client.awaitRoute(sim)
 end
 
 -- Types /uncharted and stops the clock while the first walk is being searched.
@@ -56,13 +74,10 @@ function Client.startSearching(sim)
 	error("no walk was searched")
 end
 
--- Options for a scenario whose addon has one zone in place of the generated data, Searing Gorge's map made 1000 yards
--- wide and high. stops: { x, y } each, whose areas are named "Gebiet 1" and on. walks[n][m]: yards from stop n to m,
--- false for no way on foot; without it no distances are known. A stop's `faction` makes its area
--- that faction's capital, and its `backups` are the area's backup spots, { x, y } each.
-function Client.scripted(stops, walks)
+-- One scripted zone as two entries of ns.Zones and ns.Walks. Its areas' names start from `firstID`.
+local function scriptZone(id, zone, firstID)
 	local areas, keys = {}, {}
-	for i, stop in ipairs(stops) do
+	for i, stop in ipairs(zone.stops) do
 		local key = ("%d:0:9:9"):format(i * 10)
 		keys[i] = ("%q"):format(key)
 		local spots = {}
@@ -71,18 +86,38 @@ function Client.scripted(stops, walks)
 		end
 		areas[i] = ("[%q] = { ids = { %d }, faction = %s, stops = { %s } }"):format(
 			key,
-			i,
+			firstID + i - 1,
 			stop.faction and ("%q"):format(stop.faction) or "nil",
 			table.concat(spots, ", ")
 		)
 	end
 	local rows = {}
-	for i, row in ipairs(walks or {}) do
+	for i, row in ipairs(zone.walks or {}) do
 		local yards = {}
 		for j, walk in ipairs(row) do
 			yards[j] = tostring(walk)
 		end
 		rows[i] = "{ " .. table.concat(yards, ", ") .. " }"
+	end
+	return ("[%d] = { size = { 1000, 1000 }, level = %s, faction = %s, areas = { %s } }"):format(
+		id,
+		tostring(zone.level),
+		zone.faction and ("%q"):format(zone.faction) or "nil",
+		table.concat(areas, ", ")
+	),
+		zone.walks and ("[%d] = { areas = { %s }, %s }"):format(id, table.concat(keys, ", "), table.concat(rows, ", "))
+end
+
+-- Options for a scenario whose addon has Searing Gorge alone in place of the generated data, its map made 1000 yards
+-- wide and high. stops: { x, y } each, whose areas are named "Gebiet 1" and on. walks[n][m]: yards from stop n to m,
+-- false for no way on foot; without it no distances are known. A stop's `faction` makes its area
+-- that faction's capital, and its `backups` are the area's backup spots, { x, y } each.
+-- others[zoneID]: further zones, as { stops, walks, level, faction }, with areas named "Gebiet 142801" and on.
+function Client.scripted(stops, walks, others)
+	local zones, distances = {}, {}
+	zones[1], distances[1] = scriptZone(Client.SEARING_GORGE, { stops = stops, walks = walks }, 1)
+	for id, zone in pairs(others or {}) do
+		zones[#zones + 1], distances[#distances + 1] = scriptZone(id, zone, id * 100 + 1)
 	end
 	scripted = scripted + 1
 	local folder = ("tools/.cache/scripted/%s%d"):format(group, scripted)
@@ -92,23 +127,8 @@ function Client.scripted(stops, walks)
 		file:write("local _, ns = ...\n" .. text)
 		file:close()
 	end
-	write(
-		"Areas.lua",
-		("ns.Zones = { [%d] = { size = { 1000, 1000 }, areas = { %s } } }"):format(
-			Client.SEARING_GORGE,
-			table.concat(areas, ", ")
-		)
-	)
-	write(
-		"Walks.lua",
-		walks
-				and ("ns.Walks = { [%d] = { areas = { %s }, %s } }"):format(
-					Client.SEARING_GORGE,
-					table.concat(keys, ", "),
-					table.concat(rows, ", ")
-				)
-			or "ns.Walks = {}"
-	)
+	write("Areas.lua", ("ns.Zones = { %s }"):format(table.concat(zones, ", ")))
+	write("Walks.lua", ("ns.Walks = { %s }"):format(table.concat(distances, ", ")))
 	write("Corrections.lua", "")
 	return { addon = false, addons = { { folder, "UnchartedForever" }, unpack(Client.addons) } }
 end
@@ -199,13 +219,28 @@ function Client.choose(sim, text)
 end
 
 -- Places the client in the world for the real Shortest Path Forever, which measures there and not on the map, and
--- lets it unpack its walking maps. zone: { map, instance, north, south, west, east }, the edges in yards. Gives a
--- function that stands the player at a place on the zone's map.
+-- lets it unpack its walking maps. zone: { map, instance, north, south, west, east }, the edges in yards. The other
+-- zones lie where Shortest Path has them, and nowhere without a region there. Gives a function that stands the player
+-- at a place on the zone's map.
 function Client.enterWorld(sim, zone)
+	local regions = {}
+	assert(loadfile(Client.realAddons[2][1] .. "/Data/Zones.lua"))("ShortestPathForever", regions)
 	local function world(x, y)
 		return zone.north + (zone.south - zone.north) * y, zone.west + (zone.east - zone.west) * x
 	end
-	sim.impl["C_Map.GetWorldPosFromMapPos"] = function(_, position)
+	sim.impl["C_Map.GetWorldPosFromMapPos"] = function(map, position)
+		if map ~= zone.map then
+			local region = regions.Zones[map]
+			if not region then
+				return nil
+			end
+			local x, y = position:GetXY()
+			return region.map,
+				sim.G.CreateVector2D(
+					region.maxX + (region.minX - region.maxX) * y,
+					region.maxY + (region.minY - region.maxY) * x
+				)
+		end
 		return zone.instance, sim.G.CreateVector2D(world(position:GetXY()))
 	end
 	sim.impl["C_Map.GetMapPosFromWorldPos"] = function(_, position)

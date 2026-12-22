@@ -15,26 +15,6 @@ local function expectRefusal(sim, text)
 	assert(not (standIn and standIn.route), "no journey starts")
 end
 
-scenario("a zone with nothing to discover says so", WITH_SHORTEST_PATH, function(sim)
-	Client.setUp(sim)
-	local moonglade = 1450
-	sim.world.maps[moonglade] = { name = "Mondlichtung", parent = 1414, mapType = 3 }
-	sim.world.player.map = moonglade
-	sim.impl["C_MapExplorationInfo.GetExploredMapTextures"] = function()
-		return { Client.overlay(244, 89, 576, 512) }
-	end
-	sim:login()
-	expectRefusal(sim, "no undiscovered areas to guide you to in Mondlichtung")
-end)
-
-scenario("a city, which has no areas, says there is nothing to discover", WITH_SHORTEST_PATH, function(sim)
-	Client.setUp(sim)
-	sim.world.maps[1453] = { name = "Sturmwind", parent = 1415, mapType = 3 }
-	sim.world.player.map = 1453
-	sim:login()
-	expectRefusal(sim, "no undiscovered areas to guide you to in Sturmwind")
-end)
-
 scenario("a place with no map says it can't start there", WITH_SHORTEST_PATH, function(sim)
 	Client.setUp(sim)
 	sim.world.player.map = nil
@@ -50,7 +30,7 @@ scenario("without Shortest Path the player is told what to install", function(si
 end)
 
 local FUNCTIONS =
-	{ "NavigateRoute", "Cancel", "Ended", "Guidance", "EstimateWalks", "PlanRoute", "Journey", "Subscribe" }
+	{ "NavigateRoute", "Cancel", "Ended", "Guidance", "Estimate", "EstimateWalks", "PlanRoute", "Journey", "Subscribe" }
 for _, name in ipairs({ "API", unpack(FUNCTIONS) }) do
 	scenario("a Shortest Path without " .. name .. " is called outdated", WITH_SHORTEST_PATH, function(sim)
 		Client.setUp(sim)

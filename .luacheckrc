@@ -23,6 +23,7 @@ read_globals = {
 	"UIParent",
 	"UnitFactionGroup",
 	"UnitIsDeadOrGhost",
+	"UnitLevel",
 	"debugprofilestop",
 }
 files["tests/sim/stubs"] = {

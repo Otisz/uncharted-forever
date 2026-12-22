@@ -6,6 +6,9 @@
 -- may give a reason to refuse one. `loading` is true while the addon is still building its data.
 -- `noRoute(target)` is true where no transport leads either, which only a target with a height shows;
 -- `planned` lists the routes asked for as { from, target }.
+-- `travel(map, x, y)` answers an estimate in seconds, nil without a route; without it every place is a minute away.
+-- `estimated` lists the estimates asked for as { from, map, x, y }, and `refuseEstimate(from)` may give a reason to
+-- refuse one.
 -- `sent` counts the routes accepted. While the player is dead, `Journey` answers with the run to their corpse.
 ShortestPathStandIn = ShortestPathStandIn or {}
 local state = ShortestPathStandIn
@@ -14,7 +17,7 @@ local API = { version = 2, minor = 18 }
 ShortestPathForever = { API = API }
 
 local ended = {}
-state.measured, state.planned, state.sent = {}, {}, 0
+state.measured, state.planned, state.estimated, state.sent = {}, {}, {}, 0
 
 local subscribers = {}
 
@@ -134,6 +137,27 @@ function API.PlanRoute(owner, from, target, callback)
 			state.planning = nil
 		end
 	end
+end
+
+-- Answers inside the call, unlike the searches.
+function API.Estimate(fromMap, fromX, fromY, toMap, toX, toY)
+	assert(fromMap ~= "player" or fromX == nil and fromY == nil, "the player's place has no fractions")
+	local refusal = InCombatLockdown() and "combat"
+		or state.loading and "loading"
+		or fromMap == "player" and IsInInstance() and "unavailable"
+		or state.refuseEstimate and state.refuseEstimate(fromMap)
+	if refusal then
+		return nil, refusal
+	end
+	state.estimated[#state.estimated + 1] = { from = fromMap, map = toMap, x = toX, y = toY }
+	if not state.travel then
+		return 60
+	end
+	local seconds = state.travel(toMap, toX, toY)
+	if seconds then
+		return seconds
+	end
+	return nil, "unreachable"
 end
 
 function API.CurrentStop(owner)

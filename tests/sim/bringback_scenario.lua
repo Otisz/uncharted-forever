@@ -79,7 +79,8 @@ scenario("discovering an area set aside takes it off the list", Client.scripted(
 	Client.discover(sim, explored, SECOND)
 	assert(not Client.openBringBack(sim), "then there is none")
 	Client.discover(sim, explored, THIRD)
-	assert(sim.chat[1]:find("is charted", 1, true), sim.chat[1])
+	sim:advance(1)
+	assert(sim.chat[1]:find("no areas left", 1, true), sim.chat[1])
 end)
 
 scenario("without an expedition the addon menu brings areas back", Client.scripted(IN_A_ROW), function(sim)

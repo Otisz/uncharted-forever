@@ -4,6 +4,21 @@ local function say(key, ...)
 	print("|cffffd100Uncharted Forever:|r " .. ns.Text[key]:format(...))
 end
 
+-- left: how many areas remain for each reason, by key of ns.Text.
+local function sayOver(left)
+	local parts = {}
+	for _, reason in ipairs({ "aboveLevel", "enemyTerritory", "setAside", "noRoute" }) do
+		if left[reason] > 0 then
+			parts[#parts + 1] = ns.Text[reason]:format(left[reason])
+		end
+	end
+	if #parts == 0 then
+		say("nothingLeft")
+	else
+		say("over", table.concat(parts, ", "))
+	end
+end
+
 local function toggle()
 	if ns.Expedition.IsRunning() then
 		ns.Expedition.Stop()
@@ -12,7 +27,13 @@ local function toggle()
 	end
 end
 
-ns.Expedition.OnNews(say)
+ns.Expedition.OnNews(function(key, ...)
+	if key == "over" then
+		sayOver(...)
+	else
+		say(key, ...)
+	end
+end)
 
 SLASH_UNCHARTEDFOREVER1 = "/uncharted"
 SlashCmdList.UNCHARTEDFOREVER = toggle

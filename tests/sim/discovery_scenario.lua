@@ -45,7 +45,7 @@ scenario("reaching a stop without discovering its area does not complete it", WI
 	Client.expectTitles(sim, "Gebiet 1442, Gebiet 246, Gebiet 1957, Gebiet 1444, Gebiet 1958, Gebiet 247, Gebiet 1959")
 end)
 
-scenario("the last discovery ends the expedition and says the zone is charted", WITH_SHORTEST_PATH, function(sim)
+scenario("the last discovery leads on to the next zone, which is said once", WITH_SHORTEST_PATH, function(sim)
 	local explored = Client.setUp(sim)
 	for i, area in ipairs(EVERY_AREA_BUT_FIREWATCH_RIDGE) do
 		explored[i] = Client.overlay(unpack(area))
@@ -55,11 +55,10 @@ scenario("the last discovery ends the expedition and says the zone is charted", 
 	Client.expectTitles(sim, "Gebiet 1442")
 	Client.discover(sim, explored, FIREWATCH_RIDGE)
 	assert(sim.G.ShortestPathStandIn.route == nil, "the journey ends")
-	assert(#sim.chat == 1 and sim.chat[1]:find("Sengende Schlucht is charted", 1, true), "one line names the zone")
+	assert(Client.awaitRoute(sim).stops[1].map ~= Client.SEARING_GORGE, "another zone is toured")
 	sim:event("MAP_EXPLORATION_UPDATED")
-	assert(#sim.chat == 1, "it is said once")
-	sim:slash("/uncharted")
-	assert(sim.chat[2]:find("no undiscovered areas", 1, true), "the command starts afresh")
+	sim:advance(1)
+	assert(#sim.chat == 1 and sim.chat[1]:find("Next zone: ", 1, true), "one line names the zone")
 end)
 
 scenario("a discovery takes nothing back from another addon's journey", WITH_SHORTEST_PATH, function(sim)
@@ -107,11 +106,10 @@ scenario("discoveries in another zone leave the tour alone and count there later
 	assert(sim.G.ShortestPathStandIn.route == sent, "Searing Gorge's tour goes on")
 	sim:slash("/uncharted")
 	sim:slash("/uncharted")
-	assert(sim.G.ShortestPathStandIn.route == nil, "Moonglade has nothing left to tour")
-	assert(sim.chat[#sim.chat]:find("no undiscovered areas to guide you to in Mondlichtung", 1, true), "and it says so")
+	assert(Client.awaitRoute(sim).stops[1].map ~= moonglade, "Moonglade has nothing left to tour")
 end)
 
-scenario("a zone keeping an area no stop can discover is not called charted", WITH_SHORTEST_PATH, function(sim)
+scenario("an area no stop can discover does not hold the expedition", WITH_SHORTEST_PATH, function(sim)
 	Client.setUp(sim)
 	local azshara, explored = 1447, {}
 	sim.world.maps[azshara] = { name = "Azshara", parent = 1414, mapType = 3 }
@@ -129,7 +127,5 @@ scenario("a zone keeping an area no stop can discover is not called charted", WI
 	end
 	sim:event("MAP_EXPLORATION_UPDATED")
 	assert(sim.G.ShortestPathStandIn.route == nil, "the journey ends")
-	assert(#sim.chat == 1, "one line says so")
-	assert(not sim.chat[1]:find("is charted", 1, true), sim.chat[1])
-	assert(sim.chat[1]:find("in Azshara", 1, true), sim.chat[1])
+	assert(Client.awaitRoute(sim).stops[1].map ~= azshara, "another zone is toured")
 end)

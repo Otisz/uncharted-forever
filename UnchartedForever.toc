@@ -18,6 +18,7 @@ Saved.lua
 Discovery.lua
 SetAside.lua
 Planner.lua
+ZoneChooser.lua
 Expedition.lua
 Tracker.lua
 Interface.lua
