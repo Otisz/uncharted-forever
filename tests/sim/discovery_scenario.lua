@@ -35,15 +35,14 @@ scenario("an area discovered early drops out and the rest keep their order", WIT
 	Client.expectTitles(sim, "Gebiet 1442, Gebiet 246, Gebiet 1957, Gebiet 1444, Gebiet 247, Gebiet 1959")
 end)
 
-scenario("reaching a stop without discovering its area does not move guidance on", WITH_SHORTEST_PATH, function(sim)
+scenario("reaching a stop without discovering its area does not complete it", WITH_SHORTEST_PATH, function(sim)
 	Client.setUp(sim)
 	sim:login()
 	Client.start(sim)
-	local sent = sim.G.ShortestPathStandIn.route
 	sim.world.player.x, sim.world.player.y = 0.2495, 0.3595
 	sim:event("MAP_EXPLORATION_UPDATED")
-	sim:advance(5)
-	assert(sim.G.ShortestPathStandIn.route == sent, "the route is left as it was")
+	sim:advance(7)
+	Client.expectTitles(sim, "Gebiet 1442, Gebiet 246, Gebiet 1957, Gebiet 1444, Gebiet 1958, Gebiet 247, Gebiet 1959")
 end)
 
 scenario("the last discovery ends the expedition and says the zone is charted", WITH_SHORTEST_PATH, function(sim)

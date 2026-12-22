@@ -7,8 +7,12 @@ ns.Expedition = Expedition
 local REQUIRED_FUNCTIONS =
 	{ "NavigateRoute", "Cancel", "Ended", "Guidance", "EstimateWalks", "PlanRoute", "Journey", "Subscribe" }
 local FRAME_MS = 2 -- of planning in a frame, leaving room under 3 ms for the step that crosses it
+local AT_SPOT = 15 -- yards, where Shortest Path counts a stop as reached by default; backup spots are 60 apart
+local STAY = 5 -- seconds at a spot before it has failed to discover its area
+local CHECK_EVERY = 0.5 -- seconds
 
--- nil while idle, else { zone, paused, plan, tour, unsent }. zone is absent until the player is outside an instance.
+-- nil while idle, else { zone, tried, paused, plan, tour, unsent }. zone is absent until the player is outside an
+-- instance. tried[key] is how many of an area's stops failed to discover it, main stop first.
 -- plan is the tour being planned: { job, cancel, journey, loading, lost }. job is the coroutine, absent until it can
 -- begin; cancel ends its last search; journey.key names the journey under way when the player asked; loading
 -- and lost say what it waits for. tour is the latest one for Shortest Path, unsent while it can't take it.
@@ -36,7 +40,7 @@ function Expedition.Problem()
 	end
 end
 
--- Calls back with what to tell the player: a key of ns.Text, and the zone's name where the text takes one.
+-- Calls back with what to tell the player: a key of ns.Text, and the names the text takes.
 function Expedition.OnNews(callback)
 	tell = callback
 end
@@ -100,15 +104,6 @@ local function currentZone()
 	return mapID, here
 end
 
--- Shortest Path refuses routes in combat and where it can't place the player.
-local function send()
-	local stops = {}
-	for i, area in ipairs(expedition.tour) do
-		stops[i] = { map = expedition.zone, x = area.x, y = area.y, title = area.name, hold = true }
-	end
-	return api().NavigateRoute(addonName, stops) == true
-end
-
 -- A zone's undiscovered areas that aren't set aside, and whether the zone is charted.
 local function areasToTour(zoneID)
 	local found, charted = ns.Discovery.Undiscovered(zoneID)
@@ -148,6 +143,7 @@ local function finish(charted)
 end
 
 -- The player's place in fractions of a zone's map, beyond 0 to 1 when they are outside it, or nil without a place.
+-- The second answer is true when they are on another continent, where the place is made up.
 local function positionIn(zoneID)
 	local position = C_Map.GetPlayerMapPosition(zoneID, "player")
 	if position then
@@ -163,12 +159,69 @@ local function positionIn(zoneID)
 	local zoneContinent, topLeft = C_Map.GetWorldPosFromMapPos(zoneID, CreateVector2D(0, 0))
 	local _, bottomRight = C_Map.GetWorldPosFromMapPos(zoneID, CreateVector2D(1, 1))
 	if not (spot and topLeft and bottomRight) or continent ~= zoneContinent then
-		return { x = 0.5, y = 0.5 } -- another continent has no direction to come from
+		return { x = 0.5, y = 0.5 }, true -- another continent has no direction to come from
 	end
 	local north, west = spot:GetXY()
 	local top, left = topLeft:GetXY()
 	local bottom, right = bottomRight:GetXY()
 	return { x = (west - left) / (right - left), y = (north - top) / (bottom - top) }
+end
+
+local function spotsTried(area)
+	return expedition.tried[area.key] or 0
+end
+
+-- Where guidance leads in an area. The tour is still planned by main stops, the only ones with known walks.
+local function spotIn(area)
+	return area.stops[spotsTried(area) + 1]
+end
+
+local function isAtSpot()
+	local place, elsewhere = positionIn(expedition.zone)
+	if not place or elsewhere then
+		return false
+	end
+	local spot, size = spotIn(expedition.tour[1]), ns.Zones[expedition.zone].size
+	return ((place.x - spot[1]) * size[1]) ^ 2 + ((place.y - spot[2]) * size[2]) ^ 2 <= AT_SPOT ^ 2
+end
+
+local watch -- the ticker that looks for the player at the current spot, only there while they are guided to it
+local leaveSpot
+
+local function stopWatching()
+	if watch then
+		watch:Cancel()
+		watch = nil
+	end
+end
+
+-- Shortest Path never reports the arrival at a held stop.
+local function watchSpot()
+	local since
+	watch = C_Timer.NewTicker(CHECK_EVERY, function()
+		if blocked() or not isAtSpot() then
+			since = nil
+		elseif not since then
+			since = GetTime()
+		elseif GetTime() - since >= STAY then
+			leaveSpot()
+		end
+	end)
+end
+
+-- Shortest Path refuses routes in combat and where it can't place the player.
+local function send()
+	stopWatching()
+	local stops = {}
+	for i, area in ipairs(expedition.tour) do
+		local spot = spotIn(area)
+		stops[i] = { map = expedition.zone, x = spot[1], y = spot[2], title = area.name, hold = true }
+	end
+	local sent = api().NavigateRoute(addonName, stops) == true
+	if sent then
+		watchSpot()
+	end
+	return sent
 end
 
 -- Gives the expedition the zone the player stands in, or answers why not: a key of ns.Text and a zone's name.
@@ -321,7 +374,14 @@ local function dropTour()
 		interrupt(expedition.plan)
 	end
 	expedition.plan, expedition.tour, expedition.unsent = nil, nil, nil
+	stopWatching()
 	frame:Hide()
+end
+
+-- Sends the tour after a change, or has the frame send it once Shortest Path takes it.
+local function sendChanged()
+	expedition.unsent = not send() or nil
+	frame:SetShown(expedition.plan ~= nil or expedition.unsent == true)
 end
 
 local function pause()
@@ -333,6 +393,24 @@ end
 local function noticeLoss()
 	if expedition and expedition.tour and api().Ended(addonName) then
 		pause()
+	end
+end
+
+-- Moves guidance on from a spot that failed: to the area's next, or past the area.
+function leaveSpot()
+	noticeLoss()
+	if not expedition.tour then
+		return
+	end
+	local area = expedition.tour[1]
+	local tried = spotsTried(area) + 1
+	if tried < #area.stops then
+		expedition.tried[area.key] = tried
+		sendChanged()
+	else
+		ns.SetAside.Put(expedition.zone, area.key, "noDiscovery")
+		tell("spotsFailed", area.name, C_Map.GetMapInfo(expedition.zone).name)
+		Expedition.UpdateTour()
 	end
 end
 
@@ -470,7 +548,7 @@ function Expedition.Start()
 	if journeysOff() then
 		return tell("journeysOff")
 	end
-	expedition = {}
+	expedition = { tried = {} }
 	if not IsInInstance() then
 		local name
 		problem, name = adoptZone()
@@ -519,13 +597,14 @@ function Expedition.UpdateTour()
 	local left, charted = remaining(expedition.zone, tour or areasToTour(expedition.zone))
 	if #left == 0 then
 		-- A plan being made looks at what is left when it is done.
-		if not planning then
+		if planning then
+			stopWatching()
+		else
 			finish(charted)
 		end
 	elseif tour and #left < #tour then
 		expedition.tour = left
-		expedition.unsent = not send() or nil
-		frame:SetShown(planning or expedition.unsent == true)
+		sendChanged()
 	end
 end
 
@@ -563,7 +642,11 @@ end
 -- Takes one of AreasSetAside. The tour is planned again to place it, while the player is guided along the old one.
 function Expedition.BringBack(area)
 	ns.SetAside.BringBack(area.zone, area.key)
-	if not expedition or expedition.paused or expedition.zone ~= area.zone then
+	if not expedition or expedition.zone ~= area.zone then
+		return
+	end
+	expedition.tried[area.key] = nil
+	if expedition.paused then
 		return
 	end
 	noticeLoss()

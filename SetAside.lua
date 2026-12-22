@@ -4,7 +4,7 @@ local _, ns = ...
 local SetAside = {}
 ns.SetAside = SetAside
 
-SetAside.REASONS = { skipped = true, unreachable = true }
+SetAside.REASONS = { skipped = true, unreachable = true, noDiscovery = true }
 
 -- Why an area is set aside, as a key of ns.Text, or nil when it isn't.
 function SetAside.Reason(zoneID, areaKey)

@@ -59,18 +59,21 @@ end
 -- Options for a scenario whose addon has one zone in place of the generated data, Searing Gorge's map made 1000 yards
 -- wide and high. stops: { x, y } each, whose areas are named "Gebiet 1" and on. walks[n][m]: yards from stop n to m,
 -- false for no way on foot; without it no distances are known. A stop's `faction` makes its area
--- that faction's capital.
+-- that faction's capital, and its `backups` are the area's backup spots, { x, y } each.
 function Client.scripted(stops, walks)
 	local areas, keys = {}, {}
 	for i, stop in ipairs(stops) do
 		local key = ("%d:0:9:9"):format(i * 10)
 		keys[i] = ("%q"):format(key)
-		areas[i] = ("[%q] = { ids = { %d }, faction = %s, stops = { { %g, %g, 50 } } }"):format(
+		local spots = {}
+		for n, spot in ipairs({ stop, unpack(stop.backups or {}) }) do
+			spots[n] = ("{ %g, %g, 50 }"):format(spot[1], spot[2])
+		end
+		areas[i] = ("[%q] = { ids = { %d }, faction = %s, stops = { %s } }"):format(
 			key,
 			i,
 			stop.faction and ("%q"):format(stop.faction) or "nil",
-			stop[1],
-			stop[2]
+			table.concat(spots, ", ")
 		)
 	end
 	local rows = {}
