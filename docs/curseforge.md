@@ -21,7 +21,7 @@ Start an expedition, and it plans the shortest tour on foot through the undiscov
 ## Known limitations
 
 - One area in Azshara and one on Zephras Isle have no usable spot. You are not led to them, but the tracker still counts them.
-- The addon's own text is in English. Zone and area names are in your game's language.
+- The German, French, Spanish, Brazilian Portuguese, Russian, Korean and Chinese texts are machine translated. If a line reads wrong, please [send a correction](https://github.com/Otisz/uncharted-forever/issues/new?template=translation.yml).
 
 If a chat line says no spot in an area discovered it, please [report the area and its zone](https://github.com/Otisz/uncharted-forever/issues).
 

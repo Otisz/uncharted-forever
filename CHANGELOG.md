@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- The addon is now in German, French, Spanish (Spain and Latin America), Brazilian Portuguese, Russian, Korean and Chinese (Simplified and Traditional). The translations are machine made; [corrections are welcome](https://github.com/Otisz/uncharted-forever/issues/new?template=translation.yml).
+
 ## 1.0.0
 
 First release.

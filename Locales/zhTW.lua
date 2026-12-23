@@ -1,0 +1,56 @@
+-- Machine translated (2026-12-23); corrections welcome: https://github.com/Otisz/uncharted-forever/issues/new?template=translation.yml
+if GetLocale() ~= "zhTW" then
+	return
+end
+local _, ns = ...
+local Text = ns.Text
+
+Text.missing = "請安裝並啟用 Shortest Path Forever：Uncharted Forever 需要它來為你引路。"
+Text.outdated = "請更新 Shortest Path Forever：此版本過舊，無法為探險引路。"
+Text.journeysOff =
+	"旅程已關閉。請在 Shortest Path Forever 的設定中開啟「啟用旅程」，然後再試一次。"
+Text.nextZone = "下一個區域：%s。"
+Text.nothingLeft = "你的探險已結束：沒有可以帶你前往的地點了。"
+Text.over = "你的探險已結束。尚未發現的地點：%s。"
+Text.aboveLevel = "%d 個高於你的等級"
+Text.enemyTerritory = "%d 個在敵方領地"
+Text.setAside = "%d 個已擱置"
+Text.noRoute = "%d 個沒有路線"
+Text.spotsFailed =
+	"在%s（%s）的所有位置都未能發現該地點，因此已將其擱置。請回報此地點。"
+Text.noneSetAside = "這裡沒有擱置的地點。"
+Text.noPlace = "你無法在這裡開始探險。"
+Text.overtaken = "規劃路線時另一段旅程已開始，因此你的探險已暫停。"
+Text.startsAfterCombat = "戰鬥結束後將開始你的探險。"
+Text.switchesAfterCombat = "戰鬥結束後將探索此區域。"
+Text.startsAfterInstance = "離開副本後將開始你的探險。"
+Text.expedition = "探險"
+Text.progress = "%s %d/%d"
+Text.planning = "正在規劃路線"
+Text.choosing = "正在選擇下一個區域"
+Text.paused = "已暫停"
+Text.waitingCombat = "正在等待戰鬥結束"
+Text.waitingInstance = "正在等待你離開副本"
+Text.waitingAlive = "正在等待你復活"
+Text.waitingLoading = "正在等待 Shortest Path Forever"
+Text.waitingPlace = "正在等待取得你在地圖上的位置"
+Text.pause = "暫停"
+Text.resume = "繼續"
+Text.skip = "跳過此地點"
+Text.chartInstead = "改為探索此區域"
+Text.bringBack = "恢復地點"
+Text.areaSetAside = "%s（%s）"
+Text.skipped = "已跳過"
+Text.unreachable = "無法到達"
+Text.noDiscovery = "未能發現"
+Text.enemyCapital = "敵方主城"
+Text.settings = "設定"
+Text.stop = "停止"
+Text.allowAboveLevel = "允許高於我等級的區域"
+Text.allowAboveLevelTooltip = "你的探險也可以前往高於你等級或等級未知的區域。"
+Text.allowEnemyTerritory = "允許敵方領地"
+Text.allowEnemyTerritoryTooltip = "你的探險也可以前往敵對陣營的區域。其主城仍會擱置。"
+Text.continentFirst = "先完成目前的大陸"
+Text.continentFirstTooltip =
+	"只有目前的大陸沒有可前往的區域時，你的探險才會前往其他大陸。"
+Text.refused = "Shortest Path Forever 現在無法開始旅程。請稍後再試。"

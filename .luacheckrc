@@ -17,6 +17,7 @@ read_globals = {
 	"CreateSecureDelegate",
 	"CreateVector2D",
 	"ForeverCore",
+	"GetLocale",
 	"GetTime",
 	"InCombatLockdown",
 	"IsInInstance",
@@ -28,6 +29,7 @@ read_globals = {
 	"UnitLevel",
 	"debugprofilestop",
 }
+files["Locales"] = { max_line_length = false }
 files["tests/sim/stubs"] = {
 	globals = { "ShortestPathForever", "ShortestPathStandIn" },
 	read_globals = { "C_Timer" },

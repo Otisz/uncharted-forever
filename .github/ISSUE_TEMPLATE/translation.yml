@@ -1,0 +1,34 @@
+name: Translation
+description: Correct a line that reads wrong in your language.
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - German (deDE)
+        - Spanish, Spain (esES)
+        - Spanish, Latin America (esMX)
+        - French (frFR)
+        - Korean (koKR)
+        - Portuguese, Brazil (ptBR)
+        - Russian (ruRU)
+        - Chinese, Simplified (zhCN)
+        - Chinese, Traditional (zhTW)
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current line
+      description: As the game shows it, or as it is in the language's file in `Locales`. You can list several.
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: Better line
+      description: Keep `%s` and `%d` in the same order; the addon puts names and numbers there.
+    validations:
+      required: true

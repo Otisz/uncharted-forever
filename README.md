@@ -51,6 +51,10 @@ If a chat line says no spot in an area discovered it, please [report the area an
 
 One area in Azshara and one on Zephras Isle have no usable spot. The expedition does not lead you to them, but the tracker still counts them.
 
+## Translations
+
+The addon follows your game's language: German, French, Spanish (Spain and Latin America), Brazilian Portuguese, Russian, Korean, and Simplified and Traditional Chinese, besides English. The translations are machine made, so if a line reads wrong, please [send a correction](https://github.com/Otisz/uncharted-forever/issues/new?template=translation.yml).
+
 ## Development
 
 `tools/gate` runs formatting, lint and every test. It needs LuaJIT, StyLua, Luacheck, Python 3, and checkouts of ForeverCore (`forever-core`) and Shortest Path Forever (`shortest-path-forever`) beside this one. After a map change or a corrected spot, generate the area data again with `WOW="/path/to/World of Warcraft" python3 tools/gen_areas.py`. `GLOSSARY.md` has the terms and `docs/adr` the decisions.

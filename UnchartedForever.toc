@@ -1,8 +1,17 @@
 ## Interface: 16001
 ## Title: Uncharted Forever
 ## Notes: Guides you through every part of the world map you have not discovered yet.
+## Notes-deDE: Führt Euch durch jeden Teil der Weltkarte, den Ihr noch nicht entdeckt habt.
+## Notes-esES: Te guía por cada parte del mapa del mundo que aún no has descubierto.
+## Notes-esMX: Te guía por cada parte del mapa del mundo que aún no has descubierto.
+## Notes-frFR: Vous guide à travers chaque partie de la carte du monde que vous n’avez pas encore découverte.
+## Notes-koKR: 아직 발견하지 못한 세계 지도의 모든 곳으로 안내합니다.
+## Notes-ptBR: Guia você por cada parte do mapa-múndi que ainda não descobriu.
+## Notes-ruRU: Проводит вас по всем частям карты мира, которые вы еще не открыли.
+## Notes-zhCN: 引导你走遍世界地图上所有尚未发现的地方。
+## Notes-zhTW: 引導你走遍世界地圖上所有尚未發現的地方。
 ## Author: Levente Otta
-## Version: 1.0.0
+## Version: 1.1.0
 ## Category: Map
 ## OptionalDeps: ShortestPathForever, ForeverCore
 ## SavedVariablesPerCharacter: UnchartedForeverCharDB
@@ -16,6 +25,15 @@ Data\Areas.lua
 Data\Walks.lua
 Data\Corrections.lua
 Text.lua
+Locales\deDE.lua
+Locales\esES.lua
+Locales\esMX.lua
+Locales\frFR.lua
+Locales\koKR.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
 Saved.lua
 Discovery.lua
 SetAside.lua

@@ -1,6 +1,7 @@
 local _, ns = ...
 
--- Every line the player reads, in one place for translators. Area and zone names come from the client.
+-- Every line the player reads, in English. Locales replaces them on clients in other languages; a changed line needs
+-- its translations changed too. Area and zone names come from the client.
 ns.Text = {
 	addon = "Uncharted Forever",
 	missing = "Install Shortest Path Forever and turn it on: Uncharted Forever needs it to guide you.",

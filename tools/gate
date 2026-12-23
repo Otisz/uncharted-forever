@@ -47,6 +47,7 @@ scenarios() {
 step format stylua --check .
 step lint luacheck --quiet .
 step data-check-tests python3 -m unittest discover tests
+step translations luajit tests/check_locales.lua
 for file in tests/sim/*_scenario.lua; do
 	name=$(basename "$file" _scenario.lua)
 	step "$name" scenarios "$file" "$name"

@@ -134,7 +134,7 @@ function Client.scripted(stops, walks, others)
 	end
 	scripted = scripted + 1
 	local folder = ("tools/.cache/scripted/%s%d"):format(group, scripted)
-	assert(os.execute(("mkdir -p %s/Data && cp *.toc *.lua %s"):format(folder, folder)) == 0)
+	assert(os.execute(("mkdir -p %s/Data && cp -r *.toc *.lua Locales %s"):format(folder, folder)) == 0)
 	local function write(name, text)
 		local file = assert(io.open(folder .. "/Data/" .. name, "w"))
 		file:write("local _, ns = ...\n" .. text)
