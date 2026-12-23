@@ -170,3 +170,15 @@ for name, saved in pairs({
 		sim:expectNoErrors(ADDON)
 	end)
 end
+
+scenario("a client without CreateSecureDelegate has the page and the tracker", Client.scripted(ONE), function(sim)
+	prepare(sim)
+	sim.G.CreateSecureDelegate = nil
+	sim:login()
+	sim:advance(3)
+	Client.start(sim)
+	sim:advance(1)
+	tick(sim, ABOVE_LEVEL)
+	assert(openPage(sim)[ABOVE_LEVEL]:GetChecked(), "the box can be ticked")
+	sim:expectNoErrors(ADDON)
+end)

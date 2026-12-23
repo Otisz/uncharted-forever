@@ -18,7 +18,10 @@ local function addCheckbox(key)
 		ns.Text[key],
 		ns.SAVED_DEFAULTS[key]
 	)
-	local createRow = CreateSecureDelegate(Settings.CreateCheckboxInitializer)
+	local createRow = Settings.CreateCheckboxInitializer
+	if CreateSecureDelegate then -- not every build of the client has it
+		createRow = CreateSecureDelegate(createRow)
+	end
 	Settings.RegisterInitializer(category, createRow(setting, nil, ns.Text[key .. "Tooltip"]))
 end
 
