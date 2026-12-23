@@ -1,0 +1,58 @@
+# Uncharted Forever
+
+Guides you through every part of the world map your character has not discovered yet, one zone after another. For WoW: Forever.
+
+Start an expedition, and Uncharted Forever plans the shortest tour on foot through the undiscovered areas of your zone. Shortest Path Forever then draws the route and points the way. When the tour is done, the expedition continues in the next zone, chosen by travel time, until you stop it or no zone is left.
+
+- **Only a discovery counts.** If you reach a spot and nothing is discovered, you are led to another spot in the same area. When every spot fails, the area is set aside and a chat line names it.
+- **Areas you find on the way** are dropped from the tour.
+- **It stays out of your way.** An expedition starts only when you ask, waits during combat and in instances, and pauses when another journey takes over.
+- **It survives a reload**, and each character has its own expedition, areas set aside and settings.
+
+## Requirement
+
+[Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever), turned on, with *Enable journeys* on in its settings. If it is missing or too old, a chat line says so when you log in.
+
+## Install
+
+1. Install Shortest Path Forever.
+2. Copy this folder into `_forever_/Interface/AddOns/` in your World of Warcraft folder, and name it `UnchartedForever`. You should end up with `AddOns/UnchartedForever/UnchartedForever.toc`.
+3. Restart the game if it was running.
+
+## Use
+
+| To | Do this |
+|---|---|
+| Start or stop an expedition | Type `/uncharted`, or click Uncharted Forever in the addon menu by the minimap |
+| Pause, resume, skip the current area, chart the zone you are in instead, bring back an area, open the settings or stop | Right-click the zone's name in the tracker's Expedition section |
+| Bring back an area without an expedition | Right-click Uncharted Forever in the addon menu |
+
+An area is set aside when you skip it, when there is no way there, when none of its spots discovered it, or when it is a capital of the enemy faction. It stays undiscovered until you bring it back and go there.
+
+## Settings
+
+In the game's settings, under AddOns. Both are off by default and apply when the next zone is chosen. The zone you stand in is always charted first, whatever its level or faction.
+
+| Setting | What it does |
+|---|---|
+| Allow zones above my level | The expedition may also go to zones above your level or with no known level |
+| Allow enemy territory | The expedition may also go to the enemy faction's zones; its capitals stay set aside |
+
+## Wrong locations
+
+If a chat line says no spot in an area discovered it, please report the area and its zone. Fixes go in `Data/Corrections.lua`, which regenerating the area data never touches.
+
+## Development
+
+`tools/gate` runs formatting, lint and every test. It needs checkouts of ForeverCore and Shortest Path Forever beside this one. `tools/gen_areas.py` generates the area data again after a map change. `GLOSSARY.md` has the terms and `docs/adr` the decisions.
+
+## Credits
+
+- [Shortest Path Forever](https://github.com/cjber/shortest-path-forever) and ForeverCore by Cillian Berragan (GPL-3.0-or-later) guide the journeys, draw the tracker section, and provide the walking maps and zone levels used to generate the area data.
+- [wago.tools](https://wago.tools) provides the client tables and terrain the areas come from.
+
+World of Warcraft and its data belong to Blizzard Entertainment.
+
+## Licence
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
