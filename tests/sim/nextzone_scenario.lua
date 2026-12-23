@@ -26,9 +26,12 @@ local function logIn(sim, standIn)
 	return explored
 end
 
--- Starts, and discovers the one area of Searing Gorge.
-local function chartZone(sim, standIn)
+-- Starts, and discovers the one area of Searing Gorge. The zones after standIn are on another continent.
+local function chartZone(sim, standIn, ...)
 	local explored = logIn(sim, standIn)
+	if ... then
+		Client.putOverseas(sim, ...)
+	end
 	Client.start(sim)
 	Client.discover(sim, explored, ONLY_AREA)
 	sim:advance(3)
@@ -336,17 +339,8 @@ end)
 
 local OVERSEAS_QUICKER = { [STEPPES] = 10, [BADLANDS] = 900 }
 
-local function chartWithSteppesOverseas(sim, standIn)
-	local explored = logIn(sim, standIn)
-	Client.putOverseas(sim, STEPPES)
-	Client.start(sim)
-	Client.discover(sim, explored, ONLY_AREA)
-	sim:advance(3)
-	return explored
-end
-
 scenario("another continent waits until this one has no zone left", Client.scripted(ONE, nil, TWO_AHEAD), function(sim)
-	chartWithSteppesOverseas(sim, { travel = travelTimes(OVERSEAS_QUICKER) })
+	chartZone(sim, { travel = travelTimes(OVERSEAS_QUICKER) }, STEPPES)
 	Client.expectTitles(sim, "Gebiet 141801")
 	Client.choose(sim, "Skip this area")
 	sim:advance(3)
@@ -373,8 +367,63 @@ for name, case in pairs({
 		"a zone that " .. name .. " does not keep the player on its continent",
 		Client.scripted(ONE, nil, zones),
 		function(sim)
-			chartWithSteppesOverseas(sim, standIn)
+			chartZone(sim, standIn, STEPPES)
 			Client.expectTitles(sim, "Gebiet 142801")
 		end
 	)
 end
+
+-- The player's Hearthstone or teleport lands while the travel times are asked for.
+local function arriveWhileChoosing(sim, map, overseas)
+	sim.world.maps[STORMWIND] = { name = "Sturmwind", parent = 1415, mapType = 3 }
+	chartZone(sim, {
+		travel = function(zone)
+			sim.world.player.map = map
+			return zone == BADLANDS and 10 or 900
+		end,
+	}, map, overseas)
+end
+
+scenario(
+	"the continent is the one the player is on when the choice ends",
+	Client.scripted(ONE, nil, TWO_AHEAD),
+	function(sim)
+		arriveWhileChoosing(sim, STORMWIND, STEPPES)
+		Client.expectTitles(sim, "Gebiet 142801")
+		expectChat(sim, "Next zone: Zone 1428.")
+	end
+)
+
+scenario(
+	"a zone the player arrives in during the choice comes first",
+	Client.scripted(ONE, nil, DANGER_NEARBY),
+	function(sim)
+		arriveWhileChoosing(sim, HYJAL)
+		Client.expectTitles(sim, "Gebiet 248201")
+		expectChat(sim, "Next zone: Zone 2482.")
+	end
+)
+
+scenario("the choice waits while the player's place is unknown", Client.scripted(ONE, nil, TWO_AHEAD), function(sim)
+	local explored = logIn(sim, { travel = travelTimes(OVERSEAS_QUICKER) })
+	Client.putOverseas(sim, STEPPES)
+	Client.start(sim)
+	local lost = false
+	local exploredIn, placeOn =
+		sim.impl["C_MapExplorationInfo.GetExploredMapTextures"], sim.impl["C_Map.GetPlayerMapPosition"]
+	sim.impl["C_MapExplorationInfo.GetExploredMapTextures"] = function(map)
+		lost = lost or map ~= Client.SEARING_GORGE -- once the choice has begun
+		return exploredIn(map)
+	end
+	sim.impl["C_Map.GetPlayerMapPosition"] = function(...)
+		if not lost then
+			return placeOn(...)
+		end
+	end
+	Client.discover(sim, explored, ONLY_AREA)
+	sim:advance(1)
+	Client.expectTracker(sim, "Expedition | Waiting for your place on the map", "without a place")
+	sim.impl["C_Map.GetPlayerMapPosition"] = placeOn
+	sim:advance(3)
+	Client.expectTitles(sim, "Gebiet 141801")
+end)

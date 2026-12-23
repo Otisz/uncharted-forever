@@ -176,10 +176,7 @@ scenario("another continent is never at a spot", Client.scripted({ { 0.5, 0.5 },
 	sim.impl["C_Map.GetPlayerMapPosition"] = function(map)
 		return map == 1411 and sim.G.CreateVector2D(0.5, 0.5) or nil
 	end
-	sim.impl["C_Map.GetWorldPosFromMapPos"] = function(map, position)
-		local x, y = position:GetXY()
-		return map == 1411 and 1 or 0, sim.G.CreateVector2D(-1000 * y, -1000 * x)
-	end
+	Client.putOverseas(sim, 1411)
 	sim:advance(7)
 	expectSpot(sim, "Gebiet 1", 0.5, 0.5)
 end)

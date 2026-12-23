@@ -88,11 +88,11 @@ for name, case in pairs({
 	end)
 end
 
-local OVERSEAS = { [HYJAL] = { stops = ONE, level = 1 }, [BADLANDS] = { stops = ONE, level = 1 } }
+local TWO_AHEAD = { [HYJAL] = { stops = ONE, level = 1 }, [BADLANDS] = { stops = ONE, level = 1 } }
 
 scenario(
 	"without finishing the continent first the quickest zone is next",
-	Client.scripted(ONE, nil, OVERSEAS),
+	Client.scripted(ONE, nil, TWO_AHEAD),
 	function(sim)
 		local explored = startGuided(sim)
 		Client.putOverseas(sim, HYJAL)

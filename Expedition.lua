@@ -390,18 +390,44 @@ local function planTour(plan)
 	end
 end
 
+-- The player's place, once they have one. Runs in the plan's coroutine.
+local function awaitPlace(plan)
+	local here = playerPlace()
+	while not here do
+		plan.lost = true
+		coroutine.yield()
+		here = playerPlace()
+	end
+	plan.lost = false
+	return here
+end
+
+local function continentOf(place)
+	return (C_Map.GetWorldPosFromMapPos(place.map, CreateVector2D(place.x, place.y)))
+end
+
+-- What ZoneChooser answers, and whether the player changed continents meanwhile, as by a teleport, so that it no longer
+-- holds. Runs in the plan's coroutine.
+local function chooseZone(plan)
+	local continent = continentOf(awaitPlace(plan))
+	local zoneID, entry, leftByReason = ns.ZoneChooser.Choose(plan.passed, function(zoneID)
+		awaitPlace(plan)
+		return positionIn(zoneID)
+	end, function(zoneID, area)
+		return travelTime(plan, zoneID, area)
+	end, coroutine.yield)
+	return zoneID, entry, leftByReason, continentOf(awaitPlace(plan)) ~= continent
+end
+
 -- The order of the tour in the expedition's zone, or in the next one when it has none. Without an eligible zone nil,
 -- and what ZoneChooser counts as left. Runs in the plan's coroutine.
 local function planAhead(plan)
 	while true do
-		if not expedition.zone then
-			local zoneID, entry, leftByReason = ns.ZoneChooser.Choose(plan.passed, function(zoneID)
-				local place, elsewhere = positionIn(zoneID)
-				return place or MIDDLE, elsewhere
-			end, function(zoneID, area)
-				return travelTime(plan, zoneID, area)
-			end, coroutine.yield)
-			if not zoneID then
+		while not expedition.zone do
+			local zoneID, entry, leftByReason, moved = chooseZone(plan)
+			if moved then
+				zoneID, entry = tourableZone(), nil
+			elseif not zoneID then
 				return nil, leftByReason
 			end
 			expedition.zone, expedition.moved, expedition.entry = zoneID, true, entry

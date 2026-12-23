@@ -30,8 +30,8 @@ end
 -- The next zone and the area in it that is quickest to reach. With no zone left, nil, nil and how many areas remain
 -- for which reason: { aboveLevel, enemyTerritory, setAside, noRoute }.
 -- passed[zoneID] is true for a zone found to have no route. placeIn(zoneID): the player's place on a zone's map, and
--- true when they are on another continent. travelTime(zoneID, area): the seconds to an area, or nil without a route.
--- pause(): called before each zone is looked at, to spread the work over frames.
+-- true when they are on another continent. travelTime(zoneID, area): the seconds to an area, or nil without a route;
+-- it waits for the next frame itself. pause(): the same for looking at a zone, called before each.
 function ZoneChooser.Choose(passed, placeIn, travelTime, pause)
 	local left = { aboveLevel = 0, enemyTerritory = 0, setAside = 0, noRoute = 0 }
 	local saved = ns.Saved()
@@ -56,19 +56,19 @@ function ZoneChooser.Choose(passed, placeIn, travelTime, pause)
 	end
 	for _, group in ipairs({ first, later }) do
 		local bestZone, bestArea, bestTime
-		for _, zone in ipairs(group) do
+		for _, candidate in ipairs(group) do
 			local reached = false
-			for _, area in ipairs(nearest(zone.areas, zone.place, zone.size)) do
-				local seconds = travelTime(zone.id, area)
+			for _, area in ipairs(nearest(candidate.areas, candidate.place, candidate.size)) do
+				local seconds = travelTime(candidate.id, area)
 				if seconds then
 					reached = true
 					if not bestTime or seconds < bestTime then
-						bestZone, bestArea, bestTime = zone.id, area, seconds
+						bestZone, bestArea, bestTime = candidate.id, area, seconds
 					end
 				end
 			end
 			if not reached then
-				left.noRoute = left.noRoute + #zone.areas
+				left.noRoute = left.noRoute + #candidate.areas
 			end
 		end
 		if bestZone then
