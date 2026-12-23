@@ -16,7 +16,7 @@ Start an expedition, and Uncharted Forever plans the shortest tour on foot throu
 ## Install
 
 1. Install Shortest Path Forever.
-2. Copy this folder into `_forever_/Interface/AddOns/` in your World of Warcraft folder, and name it `UnchartedForever`. You should end up with `AddOns/UnchartedForever/UnchartedForever.toc`.
+2. Download the zip from the [latest release](https://github.com/Otisz/uncharted-forever/releases/latest) and unpack it into `_forever_/Interface/AddOns/` in your World of Warcraft folder. You should end up with `AddOns/UnchartedForever/UnchartedForever.toc`.
 3. Restart the game if it was running.
 
 ## Use
@@ -43,13 +43,15 @@ Whether a trip may use your Hearthstone or a teleport is up to Shortest Path For
 
 ## Wrong locations
 
-If a chat line says no spot in an area discovered it, please report the area and its zone. Fixes go in `Data/Corrections.lua`, which regenerating the area data never touches.
+If a chat line says no spot in an area discovered it, please [report the area and its zone](https://github.com/Otisz/uncharted-forever/issues). Fixes go in `Data/Corrections.lua`, which regenerating the area data never touches.
 
 One area in Azshara and one on Zephras Isle have no usable spot. The expedition does not lead you to them, but the tracker still counts them.
 
 ## Development
 
 `tools/gate` runs formatting, lint and every test. It needs LuaJIT, StyLua, Luacheck, Python 3, and checkouts of ForeverCore (`forever-core`) and Shortest Path Forever (`shortest-path-forever`) beside this one. After a map change or a corrected spot, generate the area data again with `WOW="/path/to/World of Warcraft" python3 tools/gen_areas.py`. `GLOSSARY.md` has the terms and `docs/adr` the decisions.
+
+To release, set the version in `UnchartedForever.toc`, add it to `CHANGELOG.md`, run `tools/gate`, then push a tag such as `v1.0.1`.
 
 ## Credits
 

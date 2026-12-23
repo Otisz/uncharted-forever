@@ -1,0 +1,29 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check that the tag, manifest and changelog agree
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          grep -Fxq "## Version: $version" <(tr -d '\r' < UnchartedForever.toc)
+          grep -Fxq "## $version" CHANGELOG.md
+      # Uploads to CurseForge only once the manifest has X-Curse-Project-ID and the CF_API_KEY secret is set.
+      - uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
