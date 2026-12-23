@@ -16,7 +16,7 @@ Start an expedition, and Uncharted Forever plans the shortest tour on foot throu
 ## Install
 
 1. Install Shortest Path Forever.
-2. Download the zip from the [latest release](https://github.com/Otisz/uncharted-forever/releases/latest) and unpack it into `_forever_/Interface/AddOns/` in your World of Warcraft folder. You should end up with `AddOns/UnchartedForever/UnchartedForever.toc`.
+2. Install Uncharted Forever from [CurseForge](https://www.curseforge.com/wow/addons/uncharted-forever), or download the zip from the [latest release](https://github.com/Otisz/uncharted-forever/releases/latest) and unpack it into `_forever_/Interface/AddOns/` in your World of Warcraft folder. You should end up with `AddOns/UnchartedForever/UnchartedForever.toc`.
 3. Restart the game if it was running.
 
 ## Use
