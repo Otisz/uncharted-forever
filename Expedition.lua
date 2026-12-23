@@ -400,7 +400,7 @@ local function planAhead(plan)
 				return place or MIDDLE, elsewhere
 			end, function(zoneID, area)
 				return travelTime(plan, zoneID, area)
-			end, yieldWhenLate)
+			end, coroutine.yield)
 			if not zoneID then
 				return nil, leftByReason
 			end

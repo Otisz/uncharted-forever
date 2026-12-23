@@ -88,7 +88,8 @@ scenario("without an expedition the addon menu brings areas back", Client.script
 	for _ = 1, 3 do
 		Client.choose(sim, "Skip this area")
 	end
-	assert(not sim.G.ShortestPathStandIn.route, "the expedition is over")
+	sim:advance(1)
+	Client.expectTracker(sim, nil, "over")
 	sim:input(sim.G.UnchartedForever_OnAddonCompartmentClick, "UnchartedForever", "RightButton")
 	local rows = Client.menuRows(sim.G.ForeverCoreContextMenu)
 	sim:click(assert(rows["Gebiet 2 (skipped)"], "the menu lists what is set aside here"))
