@@ -2,10 +2,10 @@
 
 Guides you through every part of the world map your character has not discovered yet, one zone after another. For WoW: Forever.
 
-Start an expedition, and Uncharted Forever plans the shortest tour on foot through the undiscovered areas of your zone. Shortest Path Forever then draws the route and points the way. When the tour is done, the expedition continues in the next zone, chosen by travel time, until you stop it or no zone is left.
+Start an expedition, and Uncharted Forever plans the shortest tour on foot through the undiscovered areas of your zone. Shortest Path Forever then draws the route and points the way. When the tour is done, the expedition continues in the next zone, chosen by travel time, until you stop it or no zone it may go to is left.
 
 - **Only a discovery counts.** If you reach a spot and nothing is discovered, you are led to another spot in the same area. When every spot fails, the area is set aside and a chat line names it.
-- **Areas you find on the way** are dropped from the tour.
+- **Areas you discover on the way** are dropped from the tour.
 - **It stays out of your way.** An expedition starts only when you ask, waits during combat and in instances, and pauses when another journey takes over.
 - **It survives a reload**, and each character has its own expedition, areas set aside and settings.
 
@@ -27,11 +27,11 @@ Start an expedition, and Uncharted Forever plans the shortest tour on foot throu
 | Pause, resume, skip the current area, chart the zone you are in instead, bring back an area, open the settings or stop | Right-click the zone's name in the tracker's Expedition section |
 | Bring back an area without an expedition | Right-click Uncharted Forever in the addon menu |
 
-An area is set aside when you skip it, when there is no way there, when none of its spots discovered it, or when it is a capital of the enemy faction. It stays undiscovered until you bring it back and go there.
+An area is set aside when you skip it, when there is no way there, when none of its spots discovered it, or when it is a capital of the enemy faction. The expedition does not lead you there until you bring it back. The list covers one zone: the expedition's, or without an expedition the one you are in.
 
 ## Settings
 
-In the game's settings, under AddOns. Both are off by default and apply when the next zone is chosen. The zone you stand in is always charted first, whatever its level or faction.
+In the game's settings, under AddOns. Both are off by default and apply when the next zone is chosen. The zone you stand in when you start comes first while it has areas to discover, whatever its level or faction.
 
 | Setting | What it does |
 |---|---|
@@ -42,9 +42,11 @@ In the game's settings, under AddOns. Both are off by default and apply when the
 
 If a chat line says no spot in an area discovered it, please report the area and its zone. Fixes go in `Data/Corrections.lua`, which regenerating the area data never touches.
 
+One area in Azshara and one on Zephras Isle have no usable spot. The expedition does not lead you to them, but the tracker still counts them.
+
 ## Development
 
-`tools/gate` runs formatting, lint and every test. It needs checkouts of ForeverCore and Shortest Path Forever beside this one. `tools/gen_areas.py` generates the area data again after a map change. `GLOSSARY.md` has the terms and `docs/adr` the decisions.
+`tools/gate` runs formatting, lint and every test. It needs LuaJIT, StyLua, Luacheck, Python 3, and checkouts of ForeverCore (`forever-core`) and Shortest Path Forever (`shortest-path-forever`) beside this one. After a map change or a corrected spot, generate the area data again with `WOW="/path/to/World of Warcraft" python3 tools/gen_areas.py`. `GLOSSARY.md` has the terms and `docs/adr` the decisions.
 
 ## Credits
 
