@@ -30,6 +30,7 @@ function SettingsPage.Create()
 	category = Settings.RegisterVerticalLayoutCategory(ns.Text.addon)
 	addCheckbox("allowAboveLevel")
 	addCheckbox("allowEnemyTerritory")
+	addCheckbox("continentFirst")
 	Settings.RegisterAddOnCategory(category)
 end
 

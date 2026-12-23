@@ -294,6 +294,18 @@ function Client.takeOver(sim)
 	)
 end
 
+-- Puts these zones on a continent of their own, away from the player's.
+function Client.putOverseas(sim, ...)
+	local overseas = {}
+	for _, zoneID in ipairs({ ... }) do
+		overseas[zoneID] = true
+	end
+	sim.impl["C_Map.GetWorldPosFromMapPos"] = function(map, position)
+		local x, y = position:GetXY()
+		return overseas[map] and 1 or 0, sim.G.CreateVector2D(-1000 * y, -1000 * x)
+	end
+end
+
 -- Names a file's scenarios after it, so that tools/gate can run each file without the runner's own exercise.
 function Client.group(name, scenario)
 	group = name

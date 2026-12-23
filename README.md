@@ -2,7 +2,7 @@
 
 Guides you through every part of the world map your character has not discovered yet, one zone after another. For WoW: Forever.
 
-Start an expedition, and Uncharted Forever plans the shortest tour on foot through the undiscovered areas of your zone. Shortest Path Forever then draws the route and points the way. When the tour is done, the expedition continues in the next zone, chosen by travel time, until you stop it or no zone it may go to is left.
+Start an expedition, and Uncharted Forever plans the shortest tour on foot through the undiscovered areas of your zone. Shortest Path Forever then draws the route and points the way. When the tour is done, the expedition continues in the next zone, chosen by travel time on the same continent first, until you stop it or no zone it may go to is left.
 
 - **Only a discovery counts.** If you reach a spot and nothing is discovered, you are led to another spot in the same area. When every spot fails, the area is set aside and a chat line names it.
 - **Areas you discover on the way** are dropped from the tour.
@@ -31,12 +31,15 @@ An area is set aside when you skip it, when there is no way there, when none of 
 
 ## Settings
 
-In the game's settings, under AddOns. Both are off by default and apply when the next zone is chosen. The zone you stand in when you start comes first while it has areas to discover, whatever its level or faction.
+In the game's settings, under AddOns. They apply when the next zone is chosen. The zone you stand in when you start comes first while it has areas to discover, whatever its level or faction.
 
-| Setting | What it does |
-|---|---|
-| Allow zones above my level | The expedition may also go to zones above your level or with no known level |
-| Allow enemy territory | The expedition may also go to the enemy faction's zones; its capitals stay set aside |
+| Setting | Default | What it does |
+|---|---|---|
+| Allow zones above my level | Off | The expedition may also go to zones above your level or with no known level |
+| Allow enemy territory | Off | The expedition may also go to the enemy faction's zones; its capitals stay set aside |
+| Finish this continent first | On | The expedition only goes to another continent when no zone it may go to is left on this one. Turn it off to always go to the quickest zone to reach |
+
+Whether a trip may use your Hearthstone or a teleport is up to Shortest Path Forever: see *Use Hearthstone*, *Use class teleports* and *Use engineering teleports* in its settings. They apply to all your journeys, not only expeditions.
 
 ## Wrong locations
 

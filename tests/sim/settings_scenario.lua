@@ -5,6 +5,7 @@ scenario = Client.group("settings", scenario)
 
 local STEPPES, BADLANDS, HYJAL = 1428, 1418, 2482
 local ABOVE_LEVEL, ENEMY_TERRITORY = "Allow zones above my level", "Allow enemy territory"
+local THIS_CONTINENT = "Finish this continent first"
 local ONE = { { 0.3, 0.5 } }
 local ONLY_AREA = { 10, 0, 9, 9 }
 
@@ -59,13 +60,14 @@ local function tick(sim, name)
 	sim:advance(0.2)
 end
 
-scenario("the tracker menu opens the page, with both boxes off", Client.scripted(ONE), function(sim)
+scenario("the tracker menu opens the page, with its defaults", Client.scripted(ONE), function(sim)
 	startGuided(sim)
 	local boxes = openPage(sim)
 	assert(sim.G.SettingsPanel:GetCurrentCategory():GetName() == "Uncharted Forever", "it is the addon's page")
 	for _, name in ipairs({ ABOVE_LEVEL, ENEMY_TERRITORY }) do
 		assert(boxes[name] and not boxes[name]:GetChecked(), name .. " is there and off")
 	end
+	assert(boxes[THIS_CONTINENT] and boxes[THIS_CONTINENT]:GetChecked(), THIS_CONTINENT .. " is there and on")
 	sim:expectNoErrors(ADDON)
 end)
 
@@ -85,6 +87,22 @@ for name, case in pairs({
 		Client.expectTitles(sim, "Gebiet 248201")
 	end)
 end
+
+local OVERSEAS = { [HYJAL] = { stops = ONE, level = 1 }, [BADLANDS] = { stops = ONE, level = 1 } }
+
+scenario(
+	"without finishing the continent first the quickest zone is next",
+	Client.scripted(ONE, nil, OVERSEAS),
+	function(sim)
+		local explored = startGuided(sim)
+		Client.putOverseas(sim, HYJAL)
+		tick(sim, THIS_CONTINENT)
+		Client.expectTitles(sim, "Gebiet 1")
+		Client.discover(sim, explored, ONLY_AREA)
+		sim:advance(3)
+		Client.expectTitles(sim, "Gebiet 248201")
+	end
+)
 
 local EACH_BARRED = {
 	[STEPPES] = { stops = ONE, level = 41, faction = "Alliance" },
@@ -158,12 +176,13 @@ local BARRED = { [HYJAL] = { stops = ONE, faction = "Alliance" }, [BADLANDS] = {
 
 for name, saved in pairs({
 	["from before the settings"] = { setAside = {} },
-	["with damaged settings"] = { allowAboveLevel = "yes", allowEnemyTerritory = 1 },
+	["with damaged settings"] = { allowAboveLevel = "yes", allowEnemyTerritory = 1, continentFirst = "no" },
 }) do
-	scenario("a file " .. name .. " reads as both off", Client.scripted(ONE, nil, BARRED), function(sim)
+	scenario("a file " .. name .. " reads as the defaults", Client.scripted(ONE, nil, BARRED), function(sim)
 		local explored = startGuided(sim, { UnchartedForeverCharDB = saved })
 		local boxes = openPage(sim)
 		assert(not boxes[ABOVE_LEVEL]:GetChecked() and not boxes[ENEMY_TERRITORY]:GetChecked(), "both are off")
+		assert(boxes[THIS_CONTINENT]:GetChecked(), "the continent comes first")
 		Client.discover(sim, explored, ONLY_AREA)
 		sim:advance(3)
 		Client.expectTitles(sim, "Gebiet 141801")

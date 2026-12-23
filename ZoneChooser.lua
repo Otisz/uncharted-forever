@@ -29,38 +29,52 @@ end
 
 -- The next zone and the area in it that is quickest to reach. With no zone left, nil, nil and how many areas remain
 -- for which reason: { aboveLevel, enemyTerritory, setAside, noRoute }.
--- passed[zoneID] is true for a zone found to have no route. placeIn(zoneID): the player's place on a zone's map.
--- travelTime(zoneID, area): the seconds to an area, or nil without a route. pause(): called often enough to spread
--- the work over frames.
+-- passed[zoneID] is true for a zone found to have no route. placeIn(zoneID): the player's place on a zone's map, and
+-- true when they are on another continent. travelTime(zoneID, area): the seconds to an area, or nil without a route.
+-- pause(): called often enough to spread the work over frames.
 function ZoneChooser.Choose(passed, placeIn, travelTime, pause)
 	local left = { aboveLevel = 0, enemyTerritory = 0, setAside = 0, noRoute = 0 }
 	local saved = ns.Saved()
 	-- Read once, so that a change while choosing doesn't hold for only some of the zones.
 	local allowAboveLevel, allowEnemyTerritory = saved.allowAboveLevel, saved.allowEnemyTerritory
-	local bestZone, bestArea, bestTime
+	local continentFirst = saved.continentFirst
+	local first, later = {}, {} -- later: the zones that only count when none of the first can be reached
 	for zoneID, zone in pairs(ns.Zones) do
 		pause()
 		local areas, setAside = ns.SetAside.Tourable(zoneID)
 		left.setAside = left.setAside + setAside
 		local reason, count = barrier(zone, allowAboveLevel, allowEnemyTerritory), #areas
-		if not reason and count > 0 then
-			reason = "noRoute"
-			for _, area in ipairs(passed[zoneID] and {} or nearest(areas, placeIn(zoneID), zone.size)) do
-				local seconds = travelTime(zoneID, area)
+		if reason then
+			left[reason] = left[reason] + count
+		elseif passed[zoneID] then
+			left.noRoute = left.noRoute + count
+		elseif count > 0 then
+			pause()
+			local place, elsewhere = placeIn(zoneID)
+			local group = continentFirst and elsewhere and later or first
+			group[#group + 1] = { id = zoneID, count = count, areas = nearest(areas, place, zone.size) }
+		end
+	end
+	for _, group in ipairs({ first, later }) do
+		local bestZone, bestArea, bestTime
+		for _, zone in ipairs(group) do
+			local reached = false
+			for _, area in ipairs(zone.areas) do
+				local seconds = travelTime(zone.id, area)
 				if seconds then
-					reason = nil
+					reached = true
 					if not bestTime or seconds < bestTime then
-						bestZone, bestArea, bestTime = zoneID, area, seconds
+						bestZone, bestArea, bestTime = zone.id, area, seconds
 					end
 				end
 			end
+			if not reached then
+				left.noRoute = left.noRoute + zone.count
+			end
 		end
-		if reason then
-			left[reason] = left[reason] + count
+		if bestZone then
+			return bestZone, bestArea
 		end
-	end
-	if bestZone then
-		return bestZone, bestArea
 	end
 	return nil, nil, left
 end

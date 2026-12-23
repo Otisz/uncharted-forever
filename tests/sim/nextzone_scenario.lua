@@ -333,3 +333,48 @@ scenario("on a taxi a zone with no way in is passed over", Client.scripted(ONE, 
 	})
 	Client.expectTitles(sim, "Gebiet 141801")
 end)
+
+local OVERSEAS_QUICKER = { [STEPPES] = 10, [BADLANDS] = 900 }
+
+local function chartWithSteppesOverseas(sim, standIn)
+	local explored = logIn(sim, standIn)
+	Client.putOverseas(sim, STEPPES)
+	Client.start(sim)
+	Client.discover(sim, explored, ONLY_AREA)
+	sim:advance(3)
+	return explored
+end
+
+scenario("another continent waits until this one has no zone left", Client.scripted(ONE, nil, TWO_AHEAD), function(sim)
+	chartWithSteppesOverseas(sim, { travel = travelTimes(OVERSEAS_QUICKER) })
+	Client.expectTitles(sim, "Gebiet 141801")
+	Client.choose(sim, "Skip this area")
+	sim:advance(3)
+	Client.expectTitles(sim, "Gebiet 142801")
+	expectChat(sim, "Next zone: Zone 1418.", "Next zone: Zone 1428.")
+end)
+
+for name, case in pairs({
+	["has no route"] = { { stops = ONE, level = 1 }, { travel = travelTimes({ [STEPPES] = 10 }) } },
+	["turns out to have no way in"] = {
+		{ stops = ONE, level = 1 },
+		{
+			travel = travelTimes(OVERSEAS_QUICKER),
+			noRoute = function(target)
+				return target.map == BADLANDS
+			end,
+		},
+	},
+	["is above the character's level"] = { { stops = ONE, level = 41 }, { travel = travelTimes(OVERSEAS_QUICKER) } },
+}) do
+	local here, standIn = unpack(case)
+	local zones = { [STEPPES] = { stops = ONE, level = 1 }, [BADLANDS] = here }
+	scenario(
+		"a zone that " .. name .. " does not keep the player on its continent",
+		Client.scripted(ONE, nil, zones),
+		function(sim)
+			chartWithSteppesOverseas(sim, standIn)
+			Client.expectTitles(sim, "Gebiet 142801")
+		end
+	)
+end

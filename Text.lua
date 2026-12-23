@@ -46,5 +46,8 @@ ns.Text = {
 	allowAboveLevelTooltip = "Your expedition may also go to zones above your level or with no known level.",
 	allowEnemyTerritory = "Allow enemy territory",
 	allowEnemyTerritoryTooltip = "Your expedition may also go to the enemy faction's zones. Its capitals stay set aside.",
+	continentFirst = "Finish this continent first",
+	continentFirstTooltip = "Your expedition only goes to another continent when no zone it may go to "
+		.. "is left on this one.",
 	refused = "Shortest Path Forever can't start a journey right now. Try again in a moment.",
 }

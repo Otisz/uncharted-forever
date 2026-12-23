@@ -49,5 +49,5 @@ A zone the client assigns to the opposing faction. Contested zones are not enemy
 _Avoid_: Hostile zone, enemy zone
 
 **Next zone**:
-The eligible zone with the shortest travel time from the character, chosen when the current tour has no stops left.
+The eligible zone with the shortest travel time from the character, chosen when the current tour has no stops left. Zones on the character's continent come before all others, unless the player turns that off.
 _Avoid_: Closest zone, nearest zone

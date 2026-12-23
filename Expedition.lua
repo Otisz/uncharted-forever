@@ -396,7 +396,8 @@ local function planAhead(plan)
 	while true do
 		if not expedition.zone then
 			local zoneID, entry, leftByReason = ns.ZoneChooser.Choose(plan.passed, function(zoneID)
-				return positionIn(zoneID) or MIDDLE
+				local place, elsewhere = positionIn(zoneID)
+				return place or MIDDLE, elsewhere
 			end, function(zoneID, area)
 				return travelTime(plan, zoneID, area)
 			end, yieldWhenLate)
