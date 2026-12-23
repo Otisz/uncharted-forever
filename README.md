@@ -4,6 +4,10 @@ Guides you through every part of the world map your character has not discovered
 
 Start an expedition, and Uncharted Forever plans the shortest tour on foot through the undiscovered areas of your zone. Shortest Path Forever then draws the route and points the way. When the tour is done, the expedition continues in the next zone, chosen by travel time on the same continent first, until you stop it or no zone it may go to is left.
 
+![A numbered tour of eight stops through the undiscovered areas of Silverpine Forest on the world map](docs/screenshots/tour.jpg)
+
+![A character on the road to the first stop, with the route on the minimap and the expedition's progress in the tracker](docs/screenshots/guidance.jpg)
+
 - **Only a discovery counts.** If you reach a spot and nothing is discovered, you are led to another spot in the same area. When every spot fails, the area is set aside and a chat line names it.
 - **Areas you discover on the way** are dropped from the tour.
 - **It stays out of your way.** An expedition starts only when you ask, waits during combat and in instances, and pauses when another journey takes over.
