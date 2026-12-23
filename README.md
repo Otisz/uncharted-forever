@@ -53,6 +53,10 @@ One area in Azshara and one on Zephras Isle have no usable spot. The expedition 
 
 To release, set the version in `UnchartedForever.toc`, add it to `CHANGELOG.md`, run `tools/gate`, then push a tag such as `v1.0.1`.
 
+## How it was made
+
+I designed this addon and developed it with the help of AI, which also drew the logo. Simulator tests cover its behaviour, and I charted several zones with it in the game before the first release. If something is wrong, please [open an issue](https://github.com/Otisz/uncharted-forever/issues).
+
 ## Credits
 
 - [Shortest Path Forever](https://github.com/cjber/shortest-path-forever) and ForeverCore by Cillian Berragan (GPL-3.0-or-later) guide the journeys, draw the tracker section, and provide the walking maps and zone levels used to generate the area data.
